@@ -29,3 +29,16 @@ class TestOAuth2Token:
         tok = OAuth2Token(access_token="t", token_type="Bearer", expires_at=future)
         with pytest.raises(ValidationError, match="frozen"):
             tok.access_token = "other"  # type: ignore[misc]
+
+    def test_rejects_naive_expires_at(self):
+        with pytest.raises(ValidationError):
+            OAuth2Token(
+                access_token="t",
+                token_type="Bearer",
+                expires_at=datetime(2030, 1, 1),  # naive, no tzinfo
+            )
+
+    def test_is_expired_exactly_at_boundary(self):
+        now = datetime.now(timezone.utc)
+        tok = OAuth2Token(access_token="t", token_type="Bearer", expires_at=now)
+        assert tok.is_expired(now=now, skew_seconds=0)

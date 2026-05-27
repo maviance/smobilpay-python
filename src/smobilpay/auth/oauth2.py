@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 
 class OAuth2Token(BaseModel):
@@ -18,10 +18,14 @@ class OAuth2Token(BaseModel):
 
     access_token: str
     token_type: str
-    expires_at: datetime
+    expires_at: AwareDatetime
 
     def is_expired(self, now: datetime, skew_seconds: float) -> bool:
-        """True when `now + skew >= expires_at`."""
+        """True when `now + skew >= expires_at`.
+
+        Note: `skew_seconds` is expected to be non-negative. A negative value
+        effectively narrows the validity window — callers should supply >= 0.
+        """
         return (self.expires_at - now).total_seconds() <= skew_seconds
 
 
