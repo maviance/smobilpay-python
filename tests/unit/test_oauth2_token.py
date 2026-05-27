@@ -1,0 +1,31 @@
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from pydantic import ValidationError
+
+from smobilpay.auth.oauth2 import OAuth2Token
+
+
+@pytest.mark.unit
+class TestOAuth2Token:
+    def test_is_expired_when_now_past_expires_at(self):
+        past = datetime.now(timezone.utc) - timedelta(seconds=1)
+        tok = OAuth2Token(access_token="t", token_type="Bearer", expires_at=past)
+        assert tok.is_expired(now=datetime.now(timezone.utc), skew_seconds=0)
+
+    def test_is_not_expired_when_well_within_window(self):
+        future = datetime.now(timezone.utc) + timedelta(hours=1)
+        tok = OAuth2Token(access_token="t", token_type="Bearer", expires_at=future)
+        assert not tok.is_expired(now=datetime.now(timezone.utc), skew_seconds=30)
+
+    def test_skew_treats_near_expiry_as_expired(self):
+        now = datetime.now(timezone.utc)
+        almost = now + timedelta(seconds=10)
+        tok = OAuth2Token(access_token="t", token_type="Bearer", expires_at=almost)
+        assert tok.is_expired(now=now, skew_seconds=30)
+
+    def test_is_frozen(self):
+        future = datetime.now(timezone.utc) + timedelta(hours=1)
+        tok = OAuth2Token(access_token="t", token_type="Bearer", expires_at=future)
+        with pytest.raises(ValidationError, match="frozen"):
+            tok.access_token = "other"  # type: ignore[misc]
