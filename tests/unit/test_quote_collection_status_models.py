@@ -77,6 +77,13 @@ class TestPaymentStatus:
         assert s.error_code == 0
         assert s.clearing_date == "2026-05-28"
 
+    def test_null_error_code_accepted(self, load_fixture):
+        # Real partner responses sometimes set errorCode to null for SUCCESS rows.
+        payload = load_fixture("payment_status")
+        payload["errorCode"] = None
+        s = PaymentStatus.model_validate(payload)
+        assert s.error_code is None
+
 
 @pytest.mark.unit
 class TestCustomerAccount:

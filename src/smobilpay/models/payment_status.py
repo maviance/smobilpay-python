@@ -26,5 +26,5 @@ class PaymentStatus(BaseModel):
     status: PaymentStatusType
     pay_item_id: str | None = Field(default=None, alias="payItemId")
     pay_item_descr: str | None = Field(default=None, alias="payItemDescr")
-    error_code: int = Field(alias="errorCode")
+    error_code: int | None = Field(default=None, alias="errorCode")
     tag: str | None = Field(default=None, max_length=50)
