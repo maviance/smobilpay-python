@@ -1,0 +1,14 @@
+{
+  "balance": 12345.67,
+  "currency": "XAF",
+  "key": "PARTNER_PUBLIC_KEY",
+  "agentId": "AG-001",
+  "agentName": "Test Agent",
+  "agentAddress": "Yaoundé",
+  "agentPhonenumber": "237699999999",
+  "companyName": "Maviance",
+  "companyAddress": "Douala",
+  "companyPhonenumber": "237677777777",
+  "limitMax": 1000000.0,
+  "limitRemaining": 750000.0
+}
