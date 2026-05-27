@@ -40,3 +40,25 @@ class TestSmobilpayApiError:
         # ApiError model is defined in Task 6; this just asserts the attribute exists.
         err = SmobilpayApiError(http_status=400, error=object(), body=None)
         assert err.error is not None
+
+    def test_str_includes_resp_code_and_dev_msg_when_error_present(self):
+        mock_error = type("MockApiError", (), {"resp_code": 41004, "dev_msg": "Service is not a VOUCHER"})()
+        err = SmobilpayApiError(http_status=400, error=mock_error, body=None)
+        s = str(err)
+        assert "HTTP 400" in s
+        assert "respCode=41004" in s
+        assert "devMsg=Service is not a VOUCHER" in s
+
+    def test_str_omits_dev_msg_when_empty(self):
+        mock_error = type("MockApiError", (), {"resp_code": 1, "dev_msg": ""})()
+        err = SmobilpayApiError(http_status=500, error=mock_error, body=None)
+        s = str(err)
+        assert "respCode=1" in s
+        assert "devMsg=" not in s
+
+    def test_str_omits_dev_msg_when_none(self):
+        mock_error = type("MockApiError", (), {"resp_code": 2, "dev_msg": None})()
+        err = SmobilpayApiError(http_status=500, error=mock_error, body=None)
+        s = str(err)
+        assert "respCode=2" in s
+        assert "devMsg=" not in s

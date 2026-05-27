@@ -50,10 +50,15 @@ class SmobilpayApiError(SmobilpayError):
         error: ApiError | None,
         body: str | None,
     ) -> None:
-        msg = f"S3P API error (HTTP {http_status})"
+        parts = [f"S3P API error (HTTP {http_status})"]
         if error is not None:
-            msg += f" respCode={getattr(error, 'resp_code', '?')} devMsg={getattr(error, 'dev_msg', '')}"
-        super().__init__(msg)
+            # getattr: constructor must not raise even when error is not a real ApiError instance
+            resp_code = getattr(error, "resp_code", "?")
+            parts.append(f"respCode={resp_code}")
+            dev_msg = getattr(error, "dev_msg", None)
+            if dev_msg:
+                parts.append(f"devMsg={dev_msg}")
+        super().__init__(" ".join(parts))
         self.http_status = http_status
         self.error = error
         self.body = body
