@@ -1,0 +1,11 @@
+{
+  "quoteId": "11111111-2222-3333-4444-555555555555",
+  "expiresAt": "2026-05-27T12:10:00Z",
+  "payItemId": "PI-1",
+  "amountLocalCur": 500.0,
+  "priceLocalCur": 510.0,
+  "priceSystemCur": 0.83,
+  "localCur": "XAF",
+  "systemCur": "EUR",
+  "promotion": null
+}

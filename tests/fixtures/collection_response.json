@@ -1,0 +1,17 @@
+{
+  "ptn": "PTN-0001",
+  "timestamp": "2026-05-27T12:11:00Z",
+  "agentBalance": 12300.0,
+  "receiptNumber": "RN-1234",
+  "veriCode": "V-001",
+  "priceLocalCur": 510.0,
+  "priceSystemCur": 0.83,
+  "localCur": "XAF",
+  "systemCur": "EUR",
+  "trid": "client-tx-1",
+  "pin": null,
+  "status": "PENDING",
+  "payItemId": "PI-1",
+  "payItemDescr": "Cash-out CMMTN",
+  "tag": "myTag1"
+}
