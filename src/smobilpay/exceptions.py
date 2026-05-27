@@ -8,9 +8,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    # Forward reference: smobilpay.models.common.ApiError is defined in Task 6.
-    # The ignore is removed once that module lands with a py.typed marker.
-    from smobilpay.models.common import ApiError  # type: ignore[import-untyped]
+    from smobilpay.models.common import ApiError
 
 
 class SmobilpayError(Exception):
