@@ -1,12 +1,17 @@
 """Smoke-test scenarios — Python counterpart of Java SmokeTest.java.
 
 Same ordered scenario list, same RUN/PASS/FAIL/SKIP output format, same exit
-codes (0 all-pass / 1 any-fail / 2 config error). Read-only / quote-only —
-NEVER calls /v2/collectstd.
+codes (0 all-pass / 1 any-fail / 2 config error).
+
+By default the harness is quote-only and never calls /v2/collectstd. The
+cash-in scenario opts into a real POST /v2/collectstd when
+`cashin.collect=true` (with `customerPhonenumber`, `customerEmailaddress`,
+`serviceNumber` provided) — this MOVES MONEY on the configured environment.
 """
 from __future__ import annotations
 
 import datetime as dt
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import cast
@@ -21,16 +26,19 @@ from smobilpay.models import (
     Bill,
     Cashin,
     Cashout,
+    CollectionRequest,
+    CollectionResponse,
     PaymentItem,
     Product,
     QuoteRequest,
+    QuoteResponse,
     Service,
     ServiceType,
     Subscription,
     Topup,
     Voucher,
 )
-from smoke_test.config import SmokeTestConfig
+from smoke_test.config import CashinCfg, SmokeTestConfig
 
 _SEP = "-" * 70
 
@@ -88,9 +96,13 @@ class SmokeRunner:
                 "Collection — subscription top-up (discover + quote)",
                 lambda: self._subscription(client),
             )
-            self._run(
-                "Disbursement — cash-in (discover + quote)", lambda: self._cashin(client)
+            will_collect = self._cfg.cashin is not None and self._cfg.cashin.collect
+            cashin_label = (
+                "Disbursement — cash-in (discover + quote + collect)"
+                if will_collect
+                else "Disbursement — cash-in (discover + quote)"
             )
+            self._run(cashin_label, lambda: self._cashin(client))
             self._run(
                 "Account validation — verify serviceNumber",
                 lambda: self._verify_service_number(client),
@@ -252,10 +264,29 @@ class SmokeRunner:
         if c is None:
             self._skip("no 'cashin' block in config")
         assert c is not None
+        if c.collect:
+            # All three fields are required when collecting.
+            if not (c.customer_phonenumber and c.customer_phonenumber.strip()):
+                raise RuntimeError(
+                    "'cashin.collect' is true but 'cashin.customerPhonenumber' is missing"
+                )
+            if not (c.customer_emailaddress and c.customer_emailaddress.strip()):
+                raise RuntimeError(
+                    "'cashin.collect' is true but 'cashin.customerEmailaddress' is missing"
+                )
+            if not (c.service_number and c.service_number.strip()):
+                raise RuntimeError(
+                    "'cashin.collect' is true but 'cashin.serviceNumber' is missing"
+                )
         items: list[Cashin] = client.masterdata.cashins(c.service_id)
         if not items:
             raise RuntimeError(f"no cashin items for serviceId={c.service_id}")
-        self._pick_and_quote(client, cast(PaymentItem, items[0]), c.amount)
+        item = cast(PaymentItem, items[0])
+        quote = self._quote_only(client, item, c.amount)
+        if c.collect:
+            self._collect_and_report(client, quote, c)
+        else:
+            self._detail("(intentionally NOT calling /v2/collectstd)")
 
     def _verify_service_number(self, client: SmobilpayClient) -> None:
         c = self._cfg.verify
@@ -312,6 +343,13 @@ class SmokeRunner:
     def _pick_and_quote(
         self, client: SmobilpayClient, item: PaymentItem, amount: int
     ) -> None:
+        """Quote-only path used by every scenario except cashin's collect mode."""
+        self._quote_only(client, item, amount)
+        self._detail("(intentionally NOT calling /v2/collectstd)")
+
+    def _quote_only(
+        self, client: SmobilpayClient, item: PaymentItem, amount: int
+    ) -> QuoteResponse:
         self._detail(
             f"picked: {item.pay_item_id} ({item.name}, {item.amount_type.value},"
             f" local={item.amount_local_cur} {item.local_cur})"
@@ -324,7 +362,42 @@ class SmokeRunner:
         self._detail(f"price (local):  {quote.price_local_cur} {quote.local_cur}")
         self._detail(f"price (system): {quote.price_system_cur} {quote.system_cur}")
         self._detail(f"promotion:      {quote.promotion}")
-        self._detail("(intentionally NOT calling /v2/collectstd)")
+        return quote
+
+    def _collect_and_report(
+        self,
+        client: SmobilpayClient,
+        quote: QuoteResponse,
+        cashin: CashinCfg,
+    ) -> None:
+        trid = f"python-smoke-{time.time_ns() // 1_000_000}"
+        # Type-narrowing: the three fields are guaranteed non-blank by the
+        # caller's pre-condition checks.
+        assert cashin.customer_phonenumber is not None
+        assert cashin.customer_emailaddress is not None
+        assert cashin.service_number is not None
+        request = CollectionRequest(
+            quote_id=quote.quote_id,
+            customer_phonenumber=cashin.customer_phonenumber,
+            customer_emailaddress=cashin.customer_emailaddress,
+            service_number=cashin.service_number,
+            trid=trid,
+        )
+        self._detail(
+            f"POST /v2/collectstd  trid={trid}"
+            f"  customerPhonenumber={cashin.customer_phonenumber}"
+            f"  serviceNumber={cashin.service_number}"
+        )
+        resp: CollectionResponse = client.confirm.collect(request)
+        self._detail(f"status:         {resp.status.value}")
+        self._detail(f"ptn:            {resp.ptn}")
+        self._detail(f"receiptNumber:  {resp.receipt_number}")
+        self._detail(f"veriCode:       {resp.veri_code}")
+        self._detail(f"price (local):  {resp.price_local_cur} {resp.local_cur}")
+        self._detail(f"price (system): {resp.price_system_cur} {resp.system_cur}")
+        self._detail(f"agentBalance:   {resp.agent_balance}")
+        self._detail(f"trid:           {resp.trid}")
+        self._detail(f"timestamp:      {resp.timestamp}")
 
     @staticmethod
     def _resolve_amount(item: PaymentItem, configured: int | None) -> int:

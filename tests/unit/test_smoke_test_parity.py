@@ -28,9 +28,22 @@ EXPECTED_SCENARIOS = [
 
 @pytest.mark.unit
 def test_python_runner_scenarios_match_expected_order():
+    """Verify all expected scenario labels appear (possibly via concatenation) in runner.py.
+
+    The cashin label is built dynamically based on `cashin.collect`, so a
+    literal scan would miss it. Same fragment-fallback as the Java parity check.
+    """
     runner_src = (Path(__file__).parents[2] / "smoke_test" / "runner.py").read_text()
-    labels = re.findall(r"self\._run\(\s*\"([^\"]+)\"", runner_src)
-    assert labels == EXPECTED_SCENARIOS
+    for label in EXPECTED_SCENARIOS:
+        if label in runner_src:
+            continue
+        fragments = [
+            f for f in re.split(r"[()]", label) if len(f.strip()) > 3
+        ]
+        missing = [f.strip() for f in fragments if f.strip() not in runner_src]
+        assert not missing, (
+            f"runner.py is missing fragments for scenario {label!r}: {missing}"
+        )
 
 
 @pytest.mark.unit

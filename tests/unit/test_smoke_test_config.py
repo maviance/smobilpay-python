@@ -20,6 +20,7 @@ class TestSmokeTestConfigLoad:
         assert cfg.product is not None
         assert cfg.subscription is not None
         assert cfg.cashin is not None
+        assert cfg.cashin.collect is False
         assert cfg.verify is not None
         assert cfg.validate_ is not None
 
@@ -40,6 +41,45 @@ class TestSmokeTestConfigLoad:
         )
         assert cfg.cashout is None
         assert cfg.bill is None
+
+
+@pytest.mark.unit
+class TestCashinCollect:
+    def test_collect_defaults_false(self):
+        cfg = SmokeTestConfig.model_validate(
+            {
+                "baseUrl": "https://api.example.invalid",
+                "publicKey": "pub",
+                "secretKey": "sec",
+                "cashin": {"serviceId": 1, "amount": 100},
+            }
+        )
+        assert cfg.cashin is not None
+        assert cfg.cashin.collect is False
+        assert cfg.cashin.customer_phonenumber is None
+
+    def test_collect_with_all_fields(self):
+        cfg = SmokeTestConfig.model_validate(
+            {
+                "baseUrl": "https://api.example.invalid",
+                "publicKey": "pub",
+                "secretKey": "sec",
+                "cashin": {
+                    "serviceId": 50052,
+                    "amount": 1000,
+                    "collect": True,
+                    "customerPhonenumber": "699999999",
+                    "customerEmailaddress": "acceptance@maviance.test",
+                    "serviceNumber": "699999999",
+                },
+            }
+        )
+        c = cfg.cashin
+        assert c is not None
+        assert c.collect is True
+        assert c.customer_phonenumber == "699999999"
+        assert c.customer_emailaddress == "acceptance@maviance.test"
+        assert c.service_number == "699999999"
 
 
 @pytest.mark.unit

@@ -54,6 +54,10 @@ class SubscriptionCfg(_Block):
 class CashinCfg(_Block):
     service_id: int = Field(alias="serviceId")
     amount: int
+    collect: bool = False
+    customer_phonenumber: str | None = Field(default=None, alias="customerPhonenumber")
+    customer_emailaddress: str | None = Field(default=None, alias="customerEmailaddress")
+    service_number: str | None = Field(default=None, alias="serviceNumber")
 
 
 class VerifyCfg(_Block):
