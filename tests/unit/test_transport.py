@@ -78,6 +78,19 @@ class TestHeaders:
             assert route.calls.last.request.headers["Content-Type"] == "application/json"
             assert b'"payItemId":"P1"' in route.calls.last.request.read().replace(b" ", b"")
 
+    def test_post_with_dict_body_sets_json_content_type(self, transport):
+        with respx.mock(base_url="https://api.example.invalid") as mock:
+            mock.post("/oauth/token").mock(return_value=_ok_token())
+            route = mock.post("/v2/quotestd").mock(
+                return_value=httpx.Response(200, json={"quoteId": "Q1"})
+            )
+            transport.request("POST", "/v2/quotestd", body={"amount": 500, "payItemId": "P1"})
+            req = route.calls.last.request
+            assert req.headers["Content-Type"] == "application/json"
+            body = req.read().replace(b" ", b"")
+            assert b'"amount":500' in body
+            assert b'"payItemId":"P1"' in body
+
 
 @pytest.mark.unit
 class TestQueryParams:
@@ -135,6 +148,7 @@ class TestRetryOn401:
             with pytest.raises(SmobilpayAuthError) as exc:
                 transport.request("GET", "/v2/ping", response_model=_Ping)
             assert exc.value.http_status == 401
+            assert exc.value.oauth_error == "invalid_token"
 
 
 @pytest.mark.unit

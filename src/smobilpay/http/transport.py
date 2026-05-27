@@ -62,10 +62,13 @@ class HttpTransport:
             self._tokens.invalidate()
             resp = self._send(method, url, clean_query, raw_body, content_type)
             if resp.status_code == 401:
+                err_body = resp.text
+                if err_body and len(err_body) > 200:
+                    err_body = err_body[:200] + "..."
                 raise SmobilpayAuthError(
                     401,
                     self._try_read_oauth_error(resp),
-                    f"Authentication rejected after token refresh: {resp.text}",
+                    f"Authentication rejected after token refresh: {err_body}",
                 )
 
         if not 200 <= resp.status_code < 300:
