@@ -19,7 +19,7 @@ class ApiError(BaseModel):
     resp_code: int = Field(alias="respCode")
     dev_msg: str = Field(alias="devMsg")
     usr_msg: str | None = Field(default=None, alias="usrMsg")
-    link: str | None = None
+    link: str | None = Field(default=None)
 
 
 class I18nText(BaseModel):
@@ -32,7 +32,7 @@ class I18nText(BaseModel):
 
     model_config = ConfigDict(frozen=True, populate_by_name=True, extra="ignore")
 
-    language: str
+    language: str = Field(min_length=1)
     local_text: str = Field(alias="localText")
 
 
@@ -41,7 +41,12 @@ def pick_localized(
     lang: str,
     fallback: str = "en",
 ) -> str:
-    """Return the localized text for `lang`, or for `fallback`, or empty string."""
+    """Return the localized text for `lang`, or for `fallback`, or empty string.
+
+    If the same language appears more than once in `items`, the LAST entry
+    wins (a deterministic but partner-dependent behavior — the partner spec
+    does not forbid duplicate entries, so we don't either).
+    """
     by_lang = {item.language: item.local_text for item in items}
     if lang in by_lang:
         return by_lang[lang]

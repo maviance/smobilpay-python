@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from smobilpay.models.common import ApiError, CountryCode, CurrencyCode, I18nText
+from smobilpay.models.common import ApiError, CountryCode, CurrencyCode, I18nText, pick_localized
 
 
 @pytest.mark.unit
@@ -24,6 +24,10 @@ class TestApiError:
         with pytest.raises(ValidationError):
             err.resp_code = 2  # type: ignore[misc]
 
+    def test_resp_code_zero_is_valid(self):
+        err = ApiError.model_validate({"respCode": 0, "devMsg": "ok"})
+        assert err.resp_code == 0
+
 
 @pytest.mark.unit
 class TestI18nText:
@@ -33,8 +37,6 @@ class TestI18nText:
         assert t.local_text == "Bonjour"
 
     def test_pick_localized_returns_requested_lang(self):
-        from smobilpay.models.common import pick_localized
-
         items = [
             I18nText.model_validate({"language": "en", "localText": "Hello"}),
             I18nText.model_validate({"language": "fr", "localText": "Bonjour"}),
@@ -42,15 +44,22 @@ class TestI18nText:
         assert pick_localized(items, "fr") == "Bonjour"
 
     def test_pick_localized_falls_back(self):
-        from smobilpay.models.common import pick_localized
-
         items = [I18nText.model_validate({"language": "en", "localText": "Hello"})]
         assert pick_localized(items, "fr", fallback="en") == "Hello"
 
     def test_pick_localized_empty_when_neither_present(self):
-        from smobilpay.models.common import pick_localized
-
         assert pick_localized([], "fr") == ""
+
+    def test_pick_localized_last_wins_on_duplicate_language(self):
+        items = [
+            I18nText.model_validate({"language": "en", "localText": "first"}),
+            I18nText.model_validate({"language": "en", "localText": "second"}),
+        ]
+        assert pick_localized(items, "en") == "second"
+
+    def test_empty_language_is_rejected(self):
+        with pytest.raises(ValidationError):
+            I18nText.model_validate({"language": "", "localText": "hi"})
 
 
 @pytest.mark.unit
