@@ -30,7 +30,7 @@ dev = [
     "pytest>=8.0",
     "pytest-cov>=5.0",
     "pytest-randomly>=3.15",
-    "respx>=0.21",
+    "respx>=0.21,<1.0",
     "ruff>=0.5",
     "black>=24.4",
     "mypy>=1.10",
@@ -41,6 +41,10 @@ dev = [
 Homepage = "https://apidocs.smobilpay.com"
 
 [tool.hatch.build.targets.wheel]
+# Both `smobilpay` (the SDK) and `smoke_test` (the partner-parity harness) are
+# included so `python -m smoke_test` works against an editable install. Strip
+# `smoke_test` here before any actual PyPI publish — it ships test scaffolding
+# not intended for SDK consumers.
 packages = ["src/smobilpay", "smoke_test"]
 
 [tool.ruff]
@@ -49,7 +53,7 @@ target-version = "py39"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
-ignore = ["E501"]
+ignore = ["E501"]  # line length enforced by black
 
 [tool.black]
 line-length = 100
@@ -68,6 +72,7 @@ plugins = ["pydantic.mypy"]
 [tool.pytest.ini_options]
 minversion = "8.0"
 testpaths = ["tests"]
+pythonpath = ["src"]
 markers = [
     "unit: fast unit tests with no network",
     "integration: end-to-end tests with respx-mocked partner",

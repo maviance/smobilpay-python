@@ -134,19 +134,9 @@ dmypy.json
 #Files to test the client
 tests/
 
-# Build artifacts
-build/
-dist/
-*.egg-info/
-
-# Tooling caches
-.mypy_cache/
+# Ruff cache (not covered by existing entries)
 .ruff_cache/
-.pytest_cache/
-.coverage
-coverage.xml
-htmlcov/
 
-# Smoke-test runtime
+# Smoke-test runtime outputs
 smoke-test.json
 out/
