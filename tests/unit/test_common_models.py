@@ -61,6 +61,22 @@ class TestI18nText:
         with pytest.raises(ValidationError):
             I18nText.model_validate({"language": "", "localText": "hi"})
 
+    def test_local_text_can_be_null(self):
+        t = I18nText.model_validate({"language": "fr", "localText": None})
+        assert t.language == "fr"
+        assert t.local_text is None
+
+    def test_pick_localized_skips_null_entries(self):
+        items = [
+            I18nText.model_validate({"language": "en", "localText": None}),
+            I18nText.model_validate({"language": "fr", "localText": "Bonjour"}),
+        ]
+        assert pick_localized(items, "en", fallback="fr") == "Bonjour"
+        # No fallback that matches a non-null entry => empty string
+        assert pick_localized([
+            I18nText.model_validate({"language": "en", "localText": None})
+        ], "en") == ""
+
 
 @pytest.mark.unit
 class TestCurrencyAndCountry:

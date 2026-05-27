@@ -27,13 +27,14 @@ class I18nText(BaseModel):
 
     Per the partner v3.2.0 spec, localizable fields (`Service.labelCustomerNumber`,
     `Service.labelServiceNumber`, `Service.hint`) are arrays of these entries.
-    Use `pick_localized` below to select one from a list.
+    In practice the partner server sometimes returns null for `localText` on
+    individual entries — we tolerate that.
     """
 
     model_config = ConfigDict(frozen=True, populate_by_name=True, extra="ignore")
 
     language: str = Field(min_length=1)
-    local_text: str = Field(alias="localText")
+    local_text: str | None = Field(default=None, alias="localText")
 
 
 def pick_localized(
@@ -43,11 +44,13 @@ def pick_localized(
 ) -> str:
     """Return the localized text for `lang`, or for `fallback`, or empty string.
 
-    If the same language appears more than once in `items`, the LAST entry
-    wins (a deterministic but partner-dependent behavior — the partner spec
-    does not forbid duplicate entries, so we don't either).
+    Entries with a null `local_text` are ignored. If the same language appears
+    more than once in `items`, the LAST entry with a non-null `local_text` wins.
     """
-    by_lang = {item.language: item.local_text for item in items}
+    by_lang: dict[str, str] = {}
+    for item in items:
+        if item.local_text is not None:
+            by_lang[item.language] = item.local_text
     if lang in by_lang:
         return by_lang[lang]
     if fallback in by_lang:

@@ -329,7 +329,11 @@ class SmokeRunner:
     def _history(self, client: SmobilpayClient) -> None:
         today = dt.date.today()
         week_ago = today - dt.timedelta(days=7)
-        rows = client.verify.history_by_date_range(week_ago.isoformat(), today.isoformat())
+        # Server expects ISO 8601 datetime, not bare date. Send midnight UTC.
+        rows = client.verify.history_by_date_range(
+            f"{week_ago.isoformat()}T00:00:00Z",
+            f"{today.isoformat()}T23:59:59Z",
+        )
         self._detail(f"range:        {week_ago} -> {today}")
         self._detail(f"transactions: {len(rows)}")
         for s in rows[:3]:

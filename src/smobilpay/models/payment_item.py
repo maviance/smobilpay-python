@@ -31,7 +31,7 @@ class PaymentItem(Protocol):
     pay_item_id: str
     amount_type: AmountType
     local_cur: str
-    name: str
+    name: str | None
     amount_local_cur: float | None
 
 
@@ -44,7 +44,7 @@ class _PaymentItemBase(BaseModel):
     pay_item_descr: str | None = Field(default=None, alias="payItemDescr")
     amount_type: AmountType = Field(alias="amountType")
     local_cur: CurrencyCode = Field(alias="localCur")
-    name: str
+    name: str | None = None             # Bill responses omit it
     amount_local_cur: float | None = Field(default=None, alias="amountLocalCur")
     description: str | None = None
     opt_strg: str | None = Field(default=None, alias="optStrg")

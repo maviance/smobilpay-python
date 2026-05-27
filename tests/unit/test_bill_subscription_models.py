@@ -34,6 +34,24 @@ class TestBill:
         )
         assert b.bill_type is BillType.OVERDUE
 
+    def test_bill_without_name_accepted(self):
+        # Real partner responses omit `name` from Bill entries.
+        b = Bill.model_validate(
+            {
+                "serviceid": 1,
+                "merchant": "X",
+                "payItemId": "P",
+                "amountType": "FIXED",
+                "localCur": "XAF",
+                # NO "name" field — must still parse
+                "billType": "REGULAR",
+                "penaltyAmount": 0.0,
+                "payOrder": 0,
+                "serviceNumber": "S",
+            }
+        )
+        assert b.name is None
+
 
 @pytest.mark.unit
 class TestSubscription:

@@ -32,6 +32,18 @@ class TestMerchant:
         assert m.logo is None
         assert m.status is MerchantStatus.INACTIVE
 
+    def test_null_description_accepted(self):
+        m = Merchant.model_validate(
+            {
+                "merchant": "X",
+                "name": "X",
+                "description": None,
+                "country": "CMR",
+                "status": "Active",
+            }
+        )
+        assert m.description is None
+
 
 @pytest.mark.unit
 class TestService:

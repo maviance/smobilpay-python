@@ -28,6 +28,11 @@ collector company info, current balance, and the daily collection limit
 Three convenience wrappers over the same `/v2/historystd` endpoint with
 different query parameters. All return `list[PaymentStatus]`.
 
+For `history_by_date_range`, the partner server expects **ISO 8601 datetime**
+strings for `timestamp_from`/`timestamp_to` (e.g. `2026-05-20T00:00:00Z`),
+not bare dates. The method accepts any string and forwards it verbatim — the
+caller is responsible for the format.
+
 ## `verify_transaction(ptn) -> PaymentStatus`
 
 Look up the live status of a previously issued collection by `ptn`.
