@@ -40,3 +40,13 @@ class SmobilpayConfig(BaseModel):
         # joins like f"{base_url}/oauth/token" never produce "//".
         validated = _HTTP_URL_ADAPTER.validate_python(value)
         return str(validated).rstrip("/")
+
+    @field_validator("public_key", "secret_key", mode="before")
+    @classmethod
+    def _reject_blank_credentials(cls, value: object) -> object:
+        # `min_length=1` rejects empty strings but accepts whitespace-only
+        # values like "   " or "\t\n", which are effectively unusable
+        # credentials. Reject them explicitly.
+        if isinstance(value, str) and not value.strip():
+            raise ValueError("must not be blank or all-whitespace")
+        return value

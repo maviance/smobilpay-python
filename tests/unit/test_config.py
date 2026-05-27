@@ -12,7 +12,7 @@ class TestSmobilpayConfigDefaults:
             public_key="pub",
             secret_key="sec",
         )
-        assert str(cfg.base_url).rstrip("/") == "https://api.example.invalid"
+        assert cfg.base_url == "https://api.example.invalid"
         assert cfg.public_key == "pub"
         assert cfg.secret_key == "sec"
         assert cfg.api_version == "3.0.0"
@@ -26,6 +26,14 @@ class TestSmobilpayConfigDefaults:
             secret_key="sec",
         )
         assert not str(cfg.base_url).endswith("/")
+
+    def test_strips_trailing_slash_from_path_base_url(self):
+        cfg = SmobilpayConfig(
+            base_url="https://api.example.invalid/v3/",
+            public_key="pub",
+            secret_key="sec",
+        )
+        assert cfg.base_url == "https://api.example.invalid/v3"
 
 
 @pytest.mark.unit
@@ -47,6 +55,30 @@ class TestSmobilpayConfigValidation:
                 request_timeout_seconds=-1,
             )
 
+    def test_non_http_scheme_rejected(self):
+        with pytest.raises(ValidationError):
+            SmobilpayConfig(
+                base_url="ftp://files.example.invalid",
+                public_key="p",
+                secret_key="s",
+            )
+
+    def test_whitespace_only_public_key_rejected(self):
+        with pytest.raises(ValidationError):
+            SmobilpayConfig(
+                base_url="https://api.example.invalid",
+                public_key="   ",
+                secret_key="sec",
+            )
+
+    def test_whitespace_only_secret_key_rejected(self):
+        with pytest.raises(ValidationError):
+            SmobilpayConfig(
+                base_url="https://api.example.invalid",
+                public_key="pub",
+                secret_key="\t\n",
+            )
+
 
 @pytest.mark.unit
 class TestSmobilpayConfigImmutability:
@@ -56,5 +88,5 @@ class TestSmobilpayConfigImmutability:
             public_key="pub",
             secret_key="sec",
         )
-        with pytest.raises(ValidationError):
+        with pytest.raises(ValidationError, match="frozen"):
             cfg.public_key = "other"  # type: ignore[misc]
