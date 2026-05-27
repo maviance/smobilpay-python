@@ -5,7 +5,7 @@
 """
 from __future__ import annotations
 
-from smobilpay.exceptions import SmobilpayApiError
+from smobilpay.exceptions import SmobilpayApiError, SmobilpayError
 from smobilpay.http.transport import HttpTransport
 from smobilpay.models import CustomerAccount
 
@@ -39,8 +39,11 @@ class AccountValidationApi:
         result = self._t.request(
             "GET",
             "/v2/validate",
-            query={"destination": destination, "serviceid": service_id},
+            query={"destination": destination, "serviceId": service_id},  # camelCase!
             response_model=CustomerAccount,
         )
-        assert isinstance(result, CustomerAccount)
+        if not isinstance(result, CustomerAccount):
+            raise SmobilpayError(
+                f"GET /v2/validate returned unexpected type: {type(result).__name__}"
+            )
         return result

@@ -66,8 +66,8 @@ class TestHistory:
             assert len(rows) == 1
             assert rows[0].status is PaymentStatusType.SUCCESS
             params = route.calls.last.request.url.params
-            assert params["dateFrom"] == "2026-05-20"
-            assert params["dateTo"] == "2026-05-27"
+            assert params["timestamp_from"] == "2026-05-20"
+            assert params["timestamp_to"] == "2026-05-27"
 
     def test_history_by_ptn(self, api, load_fixture):
         with respx.mock(base_url="https://api.example.invalid") as mock:

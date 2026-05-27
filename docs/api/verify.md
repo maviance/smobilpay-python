@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | `ping()` | `get-ping` | GET | `/v2/ping` |
 | `account()` | `get-agent-account` | GET | `/v2/account` |
-| `history_by_date_range(date_from, date_to)` | `payment-history` | GET | `/v2/historystd?dateFrom=&dateTo=` |
+| `history_by_date_range(date_from, date_to)` | `payment-history` | GET | `/v2/historystd?timestamp_from=&timestamp_to=` |
 | `history_by_ptn(ptn)` | `payment-history` | GET | `/v2/historystd?ptn=` |
 | `history_by_trid(trid)` | `payment-history` | GET | `/v2/historystd?trid=` |
 | `verify_transaction(ptn)` | `verify-transaction` | GET | `/v2/verifytx?ptn=` |

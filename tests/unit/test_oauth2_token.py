@@ -42,3 +42,14 @@ class TestOAuth2Token:
         now = datetime.now(timezone.utc)
         tok = OAuth2Token(access_token="t", token_type="Bearer", expires_at=now)
         assert tok.is_expired(now=now, skew_seconds=0)
+
+    def test_repr_masks_access_token(self):
+        from datetime import datetime, timezone
+        tok = OAuth2Token(
+            access_token="eyJhbGciOiSECRET_BEARER_DO_NOT_LEAK",
+            token_type="Bearer",
+            expires_at=datetime.now(timezone.utc),
+        )
+        r = repr(tok)
+        assert "SECRET_BEARER_DO_NOT_LEAK" not in r
+        assert "eyJhbGciO..." in r or "eyJhbGci..." in r  # first 8 chars + ellipsis

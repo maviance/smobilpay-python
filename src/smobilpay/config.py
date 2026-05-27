@@ -50,3 +50,13 @@ class SmobilpayConfig(BaseModel):
         if isinstance(value, str) and not value.strip():
             raise ValueError("must not be blank or all-whitespace")
         return value
+
+    def __repr__(self) -> str:
+        masked = self.secret_key[:2] + "***" if len(self.secret_key) > 2 else "***"
+        return (
+            f"SmobilpayConfig(base_url={self.base_url!r}, "
+            f"public_key={self.public_key!r}, secret_key={masked!r}, "
+            f"api_version={self.api_version!r}, "
+            f"request_timeout_seconds={self.request_timeout_seconds}, "
+            f"token_refresh_skew_seconds={self.token_refresh_skew_seconds})"
+        )

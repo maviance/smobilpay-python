@@ -73,4 +73,4 @@ class TestValidateAccount:
             assert acct.status is AccountStatus.VERIFIED
             params = route.calls.last.request.url.params
             assert params["destination"] == "237677389120"
-            assert params["serviceid"] == "20053"
+            assert params["serviceId"] == "20053"   # camelCase!

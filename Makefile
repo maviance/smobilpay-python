@@ -14,7 +14,7 @@ format:
 	ruff check --fix src tests smoke_test
 
 type-check:
-	mypy --strict src/smobilpay
+	mypy --strict src/smobilpay smoke_test
 
 security:
 	bandit -r src/smobilpay

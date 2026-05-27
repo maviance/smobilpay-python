@@ -35,6 +35,13 @@ class OAuth2Token(BaseModel):
         """
         return (self.expires_at - now).total_seconds() <= skew_seconds
 
+    def __repr__(self) -> str:
+        masked = self.access_token[:8] + "..." if len(self.access_token) > 8 else "***"
+        return (
+            f"OAuth2Token(access_token={masked!r}, "
+            f"token_type={self.token_type!r}, expires_at={self.expires_at!r})"
+        )
+
 
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)

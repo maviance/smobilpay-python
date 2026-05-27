@@ -90,3 +90,17 @@ class TestSmobilpayConfigImmutability:
         )
         with pytest.raises(ValidationError, match="frozen"):
             cfg.public_key = "other"  # type: ignore[misc]
+
+
+@pytest.mark.unit
+class TestRepr:
+    def test_repr_masks_secret_key(self):
+        cfg = SmobilpayConfig(
+            base_url="https://api.example.invalid",
+            public_key="public123",
+            secret_key="SECRET_DO_NOT_LEAK",
+        )
+        r = repr(cfg)
+        assert "SECRET_DO_NOT_LEAK" not in r
+        assert "public123" in r
+        assert "SE***" in r

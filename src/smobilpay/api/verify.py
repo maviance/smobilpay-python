@@ -1,6 +1,7 @@
 """Verify API group — /v2/ping, /v2/account, /v2/historystd, /v2/verifytx."""
 from __future__ import annotations
 
+from smobilpay.exceptions import SmobilpayError
 from smobilpay.http.transport import HttpTransport
 from smobilpay.models import Account, PaymentStatus, Ping
 
@@ -13,16 +14,22 @@ class VerifyApi:
 
     def ping(self) -> Ping:
         result = self._t.request("GET", "/v2/ping", response_model=Ping)
-        assert isinstance(result, Ping)
+        if not isinstance(result, Ping):
+            raise SmobilpayError(
+                f"GET /v2/ping returned unexpected type: {type(result).__name__}"
+            )
         return result
 
     def account(self) -> Account:
         result = self._t.request("GET", "/v2/account", response_model=Account)
-        assert isinstance(result, Account)
+        if not isinstance(result, Account):
+            raise SmobilpayError(
+                f"GET /v2/account returned unexpected type: {type(result).__name__}"
+            )
         return result
 
     def history_by_date_range(self, date_from: str, date_to: str) -> list[PaymentStatus]:
-        return self._fetch_history({"dateFrom": date_from, "dateTo": date_to})
+        return self._fetch_history({"timestamp_from": date_from, "timestamp_to": date_to})
 
     def history_by_ptn(self, ptn: str) -> list[PaymentStatus]:
         return self._fetch_history({"ptn": ptn})
@@ -34,7 +41,10 @@ class VerifyApi:
         result = self._t.request(
             "GET", "/v2/verifytx", query={"ptn": ptn}, response_model=PaymentStatus
         )
-        assert isinstance(result, PaymentStatus)
+        if not isinstance(result, PaymentStatus):
+            raise SmobilpayError(
+                f"GET /v2/verifytx returned unexpected type: {type(result).__name__}"
+            )
         return result
 
     def _fetch_history(self, query: dict[str, str]) -> list[PaymentStatus]:

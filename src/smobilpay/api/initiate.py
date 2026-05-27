@@ -5,6 +5,7 @@ from typing import TypeVar
 
 from pydantic import BaseModel
 
+from smobilpay.exceptions import SmobilpayError
 from smobilpay.http.transport import HttpTransport
 from smobilpay.models import Bill, QuoteRequest, QuoteResponse, Subscription
 
@@ -64,5 +65,8 @@ class InitiateApi:
         result = self._t.request(
             "POST", "/v2/quotestd", body=request, response_model=QuoteResponse
         )
-        assert isinstance(result, QuoteResponse)
+        if not isinstance(result, QuoteResponse):
+            raise SmobilpayError(
+                f"POST /v2/quotestd returned unexpected type: {type(result).__name__}"
+            )
         return result
