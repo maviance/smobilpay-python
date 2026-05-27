@@ -336,7 +336,7 @@ class SmokeRunner:
         )
         self._detail(f"range:        {week_ago} -> {today}")
         self._detail(f"transactions: {len(rows)}")
-        for s in rows[:3]:
+        for s in rows[:30]:
             self._detail(
                 f"  - {s.ptn} : {s.status.value}, {s.price_local_cur} {s.local_cur}"
                 f", trid={s.trid}"
