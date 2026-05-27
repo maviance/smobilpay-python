@@ -132,6 +132,39 @@ class TestErrorHandling:
             with pytest.raises(SmobilpayAuthError):
                 mgr.access_token()
 
+    def test_zero_expires_in_raises(self, cfg, client):
+        mgr = OAuth2TokenManager(cfg, client)
+        with respx.mock(base_url="https://api.example.invalid") as mock:
+            mock.post("/oauth/token").mock(
+                return_value=httpx.Response(
+                    200, json={"access_token": "tok", "token_type": "Bearer", "expires_in": 0}
+                )
+            )
+            with pytest.raises(SmobilpayAuthError):
+                mgr.access_token()
+
+    def test_negative_expires_in_raises(self, cfg, client):
+        mgr = OAuth2TokenManager(cfg, client)
+        with respx.mock(base_url="https://api.example.invalid") as mock:
+            mock.post("/oauth/token").mock(
+                return_value=httpx.Response(
+                    200, json={"access_token": "tok", "token_type": "Bearer", "expires_in": -1}
+                )
+            )
+            with pytest.raises(SmobilpayAuthError):
+                mgr.access_token()
+
+    def test_missing_expires_in_field_raises(self, cfg, client):
+        mgr = OAuth2TokenManager(cfg, client)
+        with respx.mock(base_url="https://api.example.invalid") as mock:
+            mock.post("/oauth/token").mock(
+                return_value=httpx.Response(
+                    200, json={"access_token": "tok", "token_type": "Bearer"}
+                )
+            )
+            with pytest.raises(SmobilpayAuthError):
+                mgr.access_token()
+
 
 @pytest.mark.unit
 class TestInvalidate:

@@ -72,7 +72,8 @@ class OAuth2TokenManager:
 
     @property
     def cached_token(self) -> OAuth2Token | None:
-        return self._cached
+        with self._lock:
+            return self._cached
 
     def access_token(self) -> str:
         # Sample `now` exactly once per public call so injected clocks remain
@@ -87,8 +88,9 @@ class OAuth2TokenManager:
         return self._mint_and_cache(now)
 
     def refresh(self) -> str:
+        now = self._now()
         with self._lock:
-            minted = self._mint(self._now())
+            minted = self._mint(now)
             self._cached = minted
             return minted.access_token
 
@@ -130,12 +132,16 @@ class OAuth2TokenManager:
 
         if not 200 <= resp.status_code < 300:
             oauth_error = self._try_read_oauth_error(resp)
+            detail = ""
+            if resp.text:
+                truncated = resp.text if len(resp.text) <= 200 else resp.text[:200] + "..."
+                detail = f": {truncated}"
             raise SmobilpayAuthError(
                 resp.status_code,
                 oauth_error,
                 f"OAuth token mint failed (HTTP {resp.status_code})"
                 + (f", error={oauth_error}" if oauth_error else "")
-                + (f": {resp.text}" if resp.text else ""),
+                + detail,
             )
 
         try:
@@ -151,7 +157,7 @@ class OAuth2TokenManager:
             raise SmobilpayAuthError(
                 resp.status_code, None, "OAuth token response missing 'access_token'"
             )
-        if not isinstance(expires_in, int):
+        if not isinstance(expires_in, int) or expires_in <= 0:
             raise SmobilpayAuthError(
                 resp.status_code, None, "OAuth token response missing or invalid 'expires_in'"
             )
