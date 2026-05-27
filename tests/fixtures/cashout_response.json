@@ -1,0 +1,11 @@
+{
+  "serviceid": 20053,
+  "merchant": "CMMTNMOMO",
+  "payItemId": "PI-20053-CMMTN-cashout",
+  "payItemDescr": "MTN MoMo cash-out",
+  "amountType": "CUSTOM",
+  "localCur": "XAF",
+  "name": "MTN MoMo cash-out",
+  "description": "Customer initiates cash-out at agent counter",
+  "amountLocalCur": null
+}
