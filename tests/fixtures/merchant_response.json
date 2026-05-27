@@ -1,0 +1,9 @@
+{
+  "merchant": "ENEO",
+  "name": "ENEO Cameroon",
+  "description": "National electricity utility",
+  "country": "CMR",
+  "status": "Active",
+  "logo": "https://cdn.smobilpay.invalid/logos/eneo.png",
+  "logoHash": "deadbeef12345678"
+}
