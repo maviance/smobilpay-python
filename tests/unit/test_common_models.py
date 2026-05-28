@@ -12,7 +12,7 @@ class TestApiError:
         assert err.resp_code == 40408
         assert err.dev_msg.startswith("Service")
         assert err.usr_msg == "Please contact support"
-        assert err.link == "https://apidocs.smobilpay.com/errors/40408"
+        assert err.link == "https://errors.smobilpay.invalid/40408"
 
     def test_optional_fields_default_to_none(self):
         err = ApiError.model_validate({"respCode": 1, "devMsg": "x"})

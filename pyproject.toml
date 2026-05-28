@@ -37,9 +37,6 @@ dev = [
     "bandit>=1.7",
 ]
 
-[project.urls]
-Homepage = "https://apidocs.smobilpay.com"
-
 [tool.hatch.build.targets.wheel]
 # Both `smobilpay` (the SDK) and `smoke_test` (the partner-parity harness) are
 # included so `python -m smoke_test` works against an editable install. Strip

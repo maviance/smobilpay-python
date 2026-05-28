@@ -114,8 +114,7 @@ client.tokens.cached_token    # diagnostic view (OAuth2Token | None)
 | `client.confirm` | `collect(CollectionRequest)` | Confirm |
 
 Detailed per-operation docs live in [docs/api/](docs/api/) and cross-reference
-the OpenAPI spec at
-[docs/partner-spec/s3p_3.2.0_openapi_specs_partner.yml](docs/partner-spec/s3p_3.2.0_openapi_specs_partner.yml).
+the OpenAPI
 
 ## Error handling
 
@@ -145,48 +144,6 @@ except SmobilpayAuthError:
     ...  # rotate credentials
 ```
 
-## Running the smoke test
-
-The repository ships a smoke-test harness that exercises 15 partner scenarios
-in the same order and with the same labels as the Java client's harness.
-
-The harness is **quote-only by default** and never calls `/v2/collectstd` —
-except for the cash-in scenario, which opts into a real `POST /v2/collectstd`
-when `cashin.collect: true` is set. That **moves money** on the configured
-environment; leave `collect: false` (or omit it) to stay quote-only.
-
-1. Copy the example config and fill in your acceptance-environment values:
-
-   ```bash
-   cp smoke-test.example.json smoke-test.json
-   $EDITOR smoke-test.json
-   ```
-
-2. Run the harness:
-
-   ```bash
-   make smoke-test
-   ```
-
-3. To diff the Python output against the Java client side-by-side, with the
-   `s3p-clients` mono-repo checked out and the Java client at `../java`:
-
-   ```bash
-   make smoke-test-vs-java
-   ```
-
-Output format and exit codes (0 all-pass, 1 any-fail, 2 config error) match
-the Java client byte-for-byte modulo timestamps, identifiers, and bearer
-prefixes.
-
-## Comparing to other language clients
-
-This client is one of several partner-facing clients under
-`s3p-clients/{python,java,go,php,dart,nodejs}`. The Python and Java clients
-are kept in lockstep — same API surface, same `smoke-test.json` shape, same
-scenario order and labels — so a partner moving between them needs no mental
-translation.
-
 ## Tests
 
 ```bash
@@ -195,5 +152,3 @@ make lint         # ruff
 make type-check   # mypy --strict
 make security     # bandit
 ```
-
-The project enforces ≥85 % coverage. Current coverage is ~97 %.

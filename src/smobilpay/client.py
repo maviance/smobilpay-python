@@ -23,7 +23,7 @@ from smobilpay.http.transport import HttpTransport
 
 
 class SmobilpayClient:
-    """Facade exposing every partner-spec operation grouped by tag.
+    """Facade exposing every Smobilpay API operation, grouped by OpenAPI tag.
 
     Construct once per application; reuse for the process lifetime. The
     underlying httpx.Client is closed when the facade goes out of context.

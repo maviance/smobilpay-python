@@ -1,5 +1,5 @@
 {
-  "_comment": "Acceptance-environment test data sourced from https://maviance.atlassian.net/wiki/spaces/SCG/pages/5161287683 . Spec terminology: cashout = collection (money OUT of customer wallet), cashin = disbursement (money INTO recipient wallet). Copy this file to smoke-test.json and fill in baseUrl, publicKey, secretKey. Set any block to null (or remove it) to skip the corresponding scenario.",
+  "_comment": "Spec terminology: cashout = collection (money OUT of customer wallet), cashin = disbursement (money INTO recipient wallet). Copy this file to smoke-test.json and fill in baseUrl, publicKey, secretKey. Set any block to null (or remove it) to skip the corresponding scenario.",
 
   "baseUrl": "https://api.acceptance.example.invalid",
   "publicKey": "TODO_FILL_IN_PARTNER_PUBLIC_KEY",

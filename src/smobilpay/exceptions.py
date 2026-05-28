@@ -1,8 +1,4 @@
-"""Exception hierarchy for the Smobilpay client.
-
-Mirrors the Java client's exception family one-to-one so cross-language
-smoke-test comparisons behave identically.
-"""
+"""Exception hierarchy for the Smobilpay client."""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING

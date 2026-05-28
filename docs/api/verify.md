@@ -36,5 +36,3 @@ caller is responsible for the format.
 ## `verify_transaction(ptn) -> PaymentStatus`
 
 Look up the live status of a previously issued collection by `ptn`.
-
-Spec reference: [../partner-spec/s3p_3.2.0_openapi_specs_partner.yml](../partner-spec/s3p_3.2.0_openapi_specs_partner.yml).

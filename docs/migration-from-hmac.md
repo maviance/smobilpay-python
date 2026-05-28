@@ -54,4 +54,5 @@ JSON parsed via `model_validate({...})` works on either casing.
 
 Same process as before — talk to your Maviance integration manager. The
 same `publicKey` / `secretKey` pair you had for HMAC will work for OAuth
-2.0 against the v3.2.0 partner API. If you need a fresh pair: support@smobilpay.com.
+2.0 against the v3.2.0 partner API. If you need a fresh pair, contact
+your Maviance integration manager.

@@ -24,5 +24,3 @@ raises `ValueError` if both are omitted.
 Issue a quote on a specific `pay_item_id` for the given `amount`. The
 quote expires at `expires_at`; `client.confirm.collect(...)` must be called
 against the quote id before that time.
-
-Spec reference: [../partner-spec/s3p_3.2.0_openapi_specs_partner.yml](../partner-spec/s3p_3.2.0_openapi_specs_partner.yml).

@@ -23,5 +23,3 @@ test treats 401 as SKIP for this scenario.
 
 `CustomerAccount.status` is one of `UNKNOWN`, `VALIDATED` (syntax only), or
 `VERIFIED` (cross-checked with the service provider).
-
-Spec reference: [../partner-spec/s3p_3.2.0_openapi_specs_partner.yml](../partner-spec/s3p_3.2.0_openapi_specs_partner.yml).

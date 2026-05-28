@@ -1,8 +1,7 @@
 """Configuration model for the smoke-test harness.
 
-Field names mirror the Java client's smoke-test.json shape so one file
-drives both clients. Per-flow blocks (cashout, bill, ...) are optional —
-a `null` or missing block simply skips the corresponding scenario.
+Per-flow blocks (cashout, bill, ...) are optional — a `null` or missing
+block simply skips the corresponding scenario.
 """
 from __future__ import annotations
 

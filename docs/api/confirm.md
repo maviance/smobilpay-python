@@ -38,5 +38,3 @@ Optional:
 default), a server-side `SUCCESS` is rewritten to `PENDING`. Use
 `client.verify.verify_transaction(ptn)` or your registered callback to
 observe the final status.
-
-Spec reference: [../partner-spec/s3p_3.2.0_openapi_specs_partner.yml](../partner-spec/s3p_3.2.0_openapi_specs_partner.yml).

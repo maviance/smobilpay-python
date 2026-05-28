@@ -1,6 +1,6 @@
-"""Smoke-test scenarios — Python counterpart of Java SmokeTest.java.
+"""Smoke-test scenarios for the Smobilpay Python SDK.
 
-Same ordered scenario list, same RUN/PASS/FAIL/SKIP output format, same exit
+Runs an ordered scenario list with RUN/PASS/FAIL/SKIP output and exit
 codes (0 all-pass / 1 any-fail / 2 config error).
 
 By default the harness is quote-only and never calls /v2/collectstd. The
@@ -15,6 +15,8 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import cast
+
+from pydantic import BaseModel
 
 from smobilpay import (
     SmobilpayApiError,
@@ -32,7 +34,6 @@ from smobilpay.models import (
     Product,
     QuoteRequest,
     QuoteResponse,
-    Service,
     ServiceType,
     Subscription,
     Topup,
@@ -57,9 +58,13 @@ class _Counters:
 class SmokeRunner:
     """Runs the smoke scenarios in order, printing the same labels as Java."""
 
-    def __init__(self, cfg: SmokeTestConfig) -> None:
+    def __init__(
+        self, cfg: SmokeTestConfig, only: list[str] | None = None
+    ) -> None:
         self._cfg = cfg
         self._counters = _Counters()
+        # Case-insensitive substring filters; empty/None means run everything.
+        self._only = tuple(s.lower() for s in (only or []) if s)
 
     def run(self) -> int:
         client_cfg = SmobilpayConfig(
@@ -120,10 +125,7 @@ class SmokeRunner:
 
     def _ping(self, client: SmobilpayClient) -> None:
         pong = client.verify.ping()
-        self._detail(f"server time:    {pong.time}")
-        self._detail(f"server version: {pong.version}")
-        self._detail(f"nonce echo:     {pong.nonce}")
-        self._detail(f"public key:     {pong.key}")
+        self._dump_model("Ping", pong)
 
     def _token_refresh(self, client: SmobilpayClient) -> None:
         first = client.tokens.access_token()
@@ -135,19 +137,12 @@ class SmokeRunner:
 
     def _account(self, client: SmobilpayClient) -> None:
         a = client.verify.account()
-        self._detail(f"agent:           {a.agent_name} (id={a.agent_id})")
-        self._detail(f"company:         {a.company_name}")
-        self._detail(f"balance:         {a.balance} {a.currency}")
-        self._detail(f"daily limit max: {a.limit_max}")
-        self._detail(f"limit remaining: {a.limit_remaining}")
+        self._dump_model("Account", a)
 
     def _merchants(self, client: SmobilpayClient) -> None:
         rows = client.masterdata.merchants()
         self._detail(f"merchants: {len(rows)}")
-        for m in rows[:5]:
-            self._detail(f"  - {m.merchant} : {m.name} ({m.country}, {m.status.value})")
-        if len(rows) > 5:
-            self._detail(f"  ...and {len(rows) - 5} more")
+        self._dump_models("Merchant", rows)
 
     def _services(self, client: SmobilpayClient) -> None:
         rows = client.masterdata.services()
@@ -158,21 +153,7 @@ class SmokeRunner:
         self._detail("distribution by type:")
         for t in sorted(by_type, key=lambda x: x.value):
             self._detail(f"  - {t.value}: {by_type[t]}")
-        self._list_of_type(rows, ServiceType.VOUCHER, "VOUCHER services")
-        self._list_of_type(rows, ServiceType.SUBSCRIPTION, "SUBSCRIPTION services")
-        verifiable = [s for s in rows if s.is_verifiable]
-        if verifiable:
-            self._detail("verifiable services (isVerifiable=true) — candidates for the 'verify' block:")
-            for s in verifiable:
-                self._detail(f"  - serviceId={s.serviceid} merchant={s.merchant} title={s.title}")
-
-    def _list_of_type(self, rows: list[Service], t: ServiceType, label: str) -> None:
-        matches = [s for s in rows if s.type is t]
-        if not matches:
-            return
-        self._detail(f"{label}:")
-        for s in matches:
-            self._detail(f"  - serviceId={s.serviceid} merchant={s.merchant} title={s.title}")
+        self._dump_models("Service", rows)
 
     def _cashout(self, client: SmobilpayClient) -> None:
         c = self._cfg.cashout
@@ -298,7 +279,9 @@ class SmokeRunner:
                 c.merchant, c.service_id, c.service_number
             )
             label = "valid" if ok else "invalid"
-            self._detail(f"{c.service_number} for {c.merchant}/{c.service_id} -> {label}")
+            self._detail(f"request:  serviceNumber={c.service_number}"
+                         f" merchant={c.merchant} serviceId={c.service_id}")
+            self._detail(f"response: {label} (HTTP 200 = valid, 404 = invalid)")
         except SmobilpayApiError as exc:
             if exc.error is not None and exc.error.resp_code == 40408:
                 self._skip(
@@ -314,9 +297,7 @@ class SmokeRunner:
         assert c is not None
         try:
             acct = client.account_validation.validate_account(c.destination, c.service_id)
-            self._detail(f"destination: {acct.destination}")
-            self._detail(f"status:      {acct.status.value}")
-            self._detail(f"name:        {acct.name}")
+            self._dump_model("CustomerAccount", acct)
         except SmobilpayApiError as exc:
             if exc.http_status == 401:
                 self._skip(
@@ -336,11 +317,7 @@ class SmokeRunner:
         )
         self._detail(f"range:        {week_ago} -> {today}")
         self._detail(f"transactions: {len(rows)}")
-        for s in rows[:30]:
-            self._detail(
-                f"  - {s.ptn} : {s.status.value}, {s.price_local_cur} {s.local_cur}"
-                f", trid={s.trid}"
-            )
+        self._dump_models("PaymentStatus", rows, limit=30)
 
     # --- helpers ----------------------------------------------------------
 
@@ -354,18 +331,11 @@ class SmokeRunner:
     def _quote_only(
         self, client: SmobilpayClient, item: PaymentItem, amount: int
     ) -> QuoteResponse:
-        self._detail(
-            f"picked: {item.pay_item_id} ({item.name}, {item.amount_type.value},"
-            f" local={item.amount_local_cur} {item.local_cur})"
-        )
+        self._dump_model(f"picked {type(item).__name__}", cast(BaseModel, item))
         quote = client.initiate.quote(
             QuoteRequest(amount=amount, pay_item_id=item.pay_item_id)
         )
-        self._detail(f"quoteId:        {quote.quote_id}")
-        self._detail(f"expiresAt:      {quote.expires_at}")
-        self._detail(f"price (local):  {quote.price_local_cur} {quote.local_cur}")
-        self._detail(f"price (system): {quote.price_system_cur} {quote.system_cur}")
-        self._detail(f"promotion:      {quote.promotion}")
+        self._dump_model("QuoteResponse", quote)
         return quote
 
     def _collect_and_report(
@@ -393,15 +363,7 @@ class SmokeRunner:
             f"  serviceNumber={cashin.service_number}"
         )
         resp: CollectionResponse = client.confirm.collect(request)
-        self._detail(f"status:         {resp.status.value}")
-        self._detail(f"ptn:            {resp.ptn}")
-        self._detail(f"receiptNumber:  {resp.receipt_number}")
-        self._detail(f"veriCode:       {resp.veri_code}")
-        self._detail(f"price (local):  {resp.price_local_cur} {resp.local_cur}")
-        self._detail(f"price (system): {resp.price_system_cur} {resp.system_cur}")
-        self._detail(f"agentBalance:   {resp.agent_balance}")
-        self._detail(f"trid:           {resp.trid}")
-        self._detail(f"timestamp:      {resp.timestamp}")
+        self._dump_model("CollectionResponse", resp)
 
     @staticmethod
     def _resolve_amount(item: PaymentItem, configured: int | None) -> int:
@@ -417,6 +379,8 @@ class SmokeRunner:
     # --- output -----------------------------------------------------------
 
     def _run(self, name: str, scenario: Callable[[], None]) -> None:
+        if self._only and not any(needle in name.lower() for needle in self._only):
+            return
         print(_SEP)
         print(f"RUN  {name}")
         try:
@@ -453,6 +417,31 @@ class SmokeRunner:
     @staticmethod
     def _detail(line: str) -> None:
         print(f"     {line}")
+
+    @classmethod
+    def _dump_model(cls, label: str, model: BaseModel) -> None:
+        """Print every field of a pydantic model under `label:` using wire-name keys.
+
+        Lets the reader visually confirm that every documented response field
+        was both *presented* by the server and *parsed* by the client.
+        """
+        data = model.model_dump(by_alias=True)
+        cls._detail(f"{label}:")
+        width = max((len(k) for k in data), default=0)
+        for name, value in data.items():
+            cls._detail(f"  {name.ljust(width)} = {value!r}")
+
+    @classmethod
+    def _dump_models(
+        cls, label: str, models: list[BaseModel], limit: int | None = None
+    ) -> None:
+        """Dump every field of each item in a homogeneous list (capped by `limit`)."""
+        shown = models if limit is None else models[:limit]
+        for idx, model in enumerate(shown):
+            cls._dump_model(f"{label}[{idx}]", model)
+        remaining = len(models) - len(shown)
+        if remaining > 0:
+            cls._detail(f"...and {remaining} more {label} row(s)")
 
     @staticmethod
     def _banner(message: str) -> None:

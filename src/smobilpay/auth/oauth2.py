@@ -1,8 +1,6 @@
 """OAuth2 client_credentials token manager for the Smobilpay partner API.
 
-Mints, caches, and refreshes tokens via POST /oauth/token. Mirrors the
-Java client's OAuth2TokenManager so smoke-test scenarios behave
-identically across languages.
+Mints, caches, and refreshes tokens via POST /oauth/token.
 """
 from __future__ import annotations
 

@@ -21,5 +21,3 @@ require it. Each method returns a list of the corresponding model
 **Common error code**: `respCode 41004` on `/v2/voucher` when the service id
 is not actually a `VOUCHER` type — the smoke test treats this as a SKIP
 rather than a FAIL.
-
-Spec reference: [../partner-spec/s3p_3.2.0_openapi_specs_partner.yml](../partner-spec/s3p_3.2.0_openapi_specs_partner.yml).

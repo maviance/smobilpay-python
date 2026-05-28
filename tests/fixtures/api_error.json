@@ -2,5 +2,5 @@
   "respCode": 40408,
   "devMsg": "Service does not support pre-payment verification",
   "usrMsg": "Please contact support",
-  "link": "https://apidocs.smobilpay.com/errors/40408"
+  "link": "https://errors.smobilpay.invalid/40408"
 }
