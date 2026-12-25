@@ -1,4 +1,5 @@
 """Immutable configuration for the Smobilpay client."""
+
 from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, TypeAdapter, field_validator

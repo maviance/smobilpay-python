@@ -12,6 +12,7 @@ Examples:
                                                     #   name contains "history"
   python -m smoke_test --only history --only quote  # run several scenarios
 """
+
 from __future__ import annotations
 
 import argparse

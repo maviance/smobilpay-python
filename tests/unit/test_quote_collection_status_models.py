@@ -23,6 +23,7 @@ class TestQuoteRequest:
 
     def test_amount_must_be_positive(self):
         from pydantic import ValidationError
+
         with pytest.raises(ValidationError):
             QuoteRequest(amount=0, pay_item_id="PI-1")
 

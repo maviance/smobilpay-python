@@ -28,6 +28,7 @@ class TestPaymentItemBase:
 
     def test_satisfies_payment_item_protocol(self, load_fixture):
         item = Cashout.model_validate(load_fixture("cashout_response"))
+
         # Type-check shim — Protocol membership is structural in Python.
         def use(_p: PaymentItem) -> str:
             return _p.pay_item_id

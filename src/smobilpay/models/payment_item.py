@@ -2,6 +2,7 @@
 
 `Bill` and `Subscription` extend the base in `bill.py` and `subscription.py`.
 """
+
 from __future__ import annotations
 
 from enum import Enum
@@ -44,7 +45,7 @@ class _PaymentItemBase(BaseModel):
     pay_item_descr: str | None = Field(default=None, alias="payItemDescr")
     amount_type: AmountType = Field(alias="amountType")
     local_cur: CurrencyCode = Field(alias="localCur")
-    name: str | None = None             # Bill responses omit it
+    name: str | None = None  # Bill responses omit it
     amount_local_cur: float | None = Field(default=None, alias="amountLocalCur")
     description: str | None = None
     opt_strg: str | None = Field(default=None, alias="optStrg")

@@ -6,6 +6,7 @@ single httpx.Client and lazily mints/refreshes a single OAuth2 bearer.
 The facade is a context manager so the underlying httpx.Client is closed
 cleanly. Thread-safe — the OAuth2TokenManager and httpx.Client both are.
 """
+
 from __future__ import annotations
 
 from types import TracebackType
@@ -41,8 +42,10 @@ class SmobilpayClient:
         http_client: httpx.Client | None = None,
     ) -> None:
         self._config = config
-        self._http = http_client if http_client is not None else httpx.Client(
-            timeout=config.request_timeout_seconds
+        self._http = (
+            http_client
+            if http_client is not None
+            else httpx.Client(timeout=config.request_timeout_seconds)
         )
         self._owns_http = http_client is None
         self._tokens = OAuth2TokenManager(config, self._http)

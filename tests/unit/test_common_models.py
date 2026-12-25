@@ -73,9 +73,10 @@ class TestI18nText:
         ]
         assert pick_localized(items, "en", fallback="fr") == "Bonjour"
         # No fallback that matches a non-null entry => empty string
-        assert pick_localized([
-            I18nText.model_validate({"language": "en", "localText": None})
-        ], "en") == ""
+        assert (
+            pick_localized([I18nText.model_validate({"language": "en", "localText": None})], "en")
+            == ""
+        )
 
 
 @pytest.mark.unit

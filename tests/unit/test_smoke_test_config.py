@@ -26,6 +26,7 @@ class TestSmokeTestConfigLoad:
 
     def test_missing_credentials_raise(self):
         from pydantic import ValidationError
+
         with pytest.raises(ValidationError):
             SmokeTestConfig.model_validate({"baseUrl": "https://x"})
 

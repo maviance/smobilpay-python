@@ -1,4 +1,5 @@
 """Initiate API group — bills, subscriptions, quote."""
+
 from __future__ import annotations
 
 from typing import TypeVar
@@ -44,9 +45,7 @@ class InitiateApi:
         customer_number: str | None = None,
     ) -> list[Subscription]:
         if service_number is None and customer_number is None:
-            raise ValueError(
-                "subscriptions() requires either service_number or customer_number"
-            )
+            raise ValueError("subscriptions() requires either service_number or customer_number")
         return _as_list(
             self._t.request(
                 "GET",
@@ -62,9 +61,7 @@ class InitiateApi:
         )
 
     def quote(self, request: QuoteRequest) -> QuoteResponse:
-        result = self._t.request(
-            "POST", "/v2/quotestd", body=request, response_model=QuoteResponse
-        )
+        result = self._t.request("POST", "/v2/quotestd", body=request, response_model=QuoteResponse)
         if not isinstance(result, QuoteResponse):
             raise SmobilpayError(
                 f"POST /v2/quotestd returned unexpected type: {type(result).__name__}"

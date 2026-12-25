@@ -3,6 +3,7 @@
 `/v2/verify` is a "boolean" probe: 2xx means valid, 404 means invalid.
 `/v2/validate` is the restricted endpoint that returns a CustomerAccount.
 """
+
 from __future__ import annotations
 
 from smobilpay.exceptions import SmobilpayApiError, SmobilpayError
@@ -27,7 +28,11 @@ class AccountValidationApi:
             self._t.request(
                 "GET",
                 "/v2/verify",
-                query={"merchant": merchant, "serviceid": service_id, "serviceNumber": service_number},
+                query={
+                    "merchant": merchant,
+                    "serviceid": service_id,
+                    "serviceNumber": service_number,
+                },
             )
             return True
         except SmobilpayApiError as exc:

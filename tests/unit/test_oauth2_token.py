@@ -45,6 +45,7 @@ class TestOAuth2Token:
 
     def test_repr_masks_access_token(self):
         from datetime import datetime, timezone
+
         tok = OAuth2Token(
             access_token="eyJhbGciOiSECRET_BEARER_DO_NOT_LEAK",
             token_type="Bearer",

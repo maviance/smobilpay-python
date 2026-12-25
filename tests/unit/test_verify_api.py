@@ -1,4 +1,5 @@
 """Unit tests for VerifyApi — /v2/ping, /v2/account, /v2/historystd, /v2/verifytx."""
+
 from __future__ import annotations
 
 import httpx

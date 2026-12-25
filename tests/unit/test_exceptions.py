@@ -42,7 +42,9 @@ class TestSmobilpayApiError:
         assert err.error is not None
 
     def test_str_includes_resp_code_and_dev_msg_when_error_present(self):
-        mock_error = type("MockApiError", (), {"resp_code": 41004, "dev_msg": "Service is not a VOUCHER"})()
+        mock_error = type(
+            "MockApiError", (), {"resp_code": 41004, "dev_msg": "Service is not a VOUCHER"}
+        )()
         err = SmobilpayApiError(http_status=400, error=mock_error, body=None)
         s = str(err)
         assert "HTTP 400" in s

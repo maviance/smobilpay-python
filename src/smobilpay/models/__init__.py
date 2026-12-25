@@ -1,4 +1,5 @@
 """Re-exports for the smobilpay.models namespace."""
+
 from smobilpay.models.account import Account
 from smobilpay.models.bill import Bill, BillType
 from smobilpay.models.collection import CollectionRequest, CollectionResponse, PaymentStatusType

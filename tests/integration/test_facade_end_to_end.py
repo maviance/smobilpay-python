@@ -4,6 +4,7 @@ Mirrors the smoke-test scenarios (read-only / quote-only) but offline
 against a respx-mocked partner. Confirms the facade wires up correctly
 and the OAuth2 + transport + API layers compose as expected.
 """
+
 from __future__ import annotations
 
 import httpx

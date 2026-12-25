@@ -2,12 +2,13 @@
 
 Mints, caches, and refreshes tokens via POST /oauth/token.
 """
+
 from __future__ import annotations
 
 import base64
 import threading
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
-from typing import Callable
 
 import httpx
 from pydantic import AwareDatetime, BaseModel, ConfigDict
@@ -59,7 +60,7 @@ class OAuth2TokenManager:
     process; concurrent callers observe a single in-flight mint.
     """
 
-    _TOKEN_PATH = "/oauth/token"
+    _MINT_PATH = "/oauth/token"
     _GRANT_BODY = "grant_type=client_credentials"
 
     def __init__(
@@ -117,7 +118,7 @@ class OAuth2TokenManager:
             return minted.access_token
 
     def _mint(self, issued_at: datetime) -> OAuth2Token:
-        url = f"{self._config.base_url}{self._TOKEN_PATH}"
+        url = f"{self._config.base_url}{self._MINT_PATH}"
         creds = f"{self._config.public_key}:{self._config.secret_key}".encode()
         basic = base64.b64encode(creds).decode("ascii")
         headers = {

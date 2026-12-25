@@ -8,11 +8,12 @@ cash-in scenario opts into a real POST /v2/collectstd when
 `cashin.collect=true` (with `customerPhonenumber`, `customerEmailaddress`,
 `serviceNumber` provided) — this MOVES MONEY on the configured environment.
 """
+
 from __future__ import annotations
 
 import datetime as dt
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import cast
 
@@ -58,9 +59,7 @@ class _Counters:
 class SmokeRunner:
     """Runs the smoke scenarios in order, printing the same labels as Java."""
 
-    def __init__(
-        self, cfg: SmokeTestConfig, only: list[str] | None = None
-    ) -> None:
+    def __init__(self, cfg: SmokeTestConfig, only: list[str] | None = None) -> None:
         self._cfg = cfg
         self._counters = _Counters()
         # Case-insensitive substring filters; empty/None means run everything.
@@ -84,13 +83,9 @@ class SmokeRunner:
             self._run("Account profile", lambda: self._account(client))
             self._run("Merchant catalog", lambda: self._merchants(client))
             self._run("Service catalog", lambda: self._services(client))
-            self._run(
-                "Collection — cash-out (discover + quote)", lambda: self._cashout(client)
-            )
+            self._run("Collection — cash-out (discover + quote)", lambda: self._cashout(client))
             self._run("Collection — bill payment (discover + quote)", lambda: self._bill(client))
-            self._run(
-                "Collection — airtime top-up (discover + quote)", lambda: self._topup(client)
-            )
+            self._run("Collection — airtime top-up (discover + quote)", lambda: self._topup(client))
             self._run(
                 "Collection — voucher purchase (discover + quote)", lambda: self._voucher(client)
             )
@@ -172,9 +167,7 @@ class SmokeRunner:
         assert b is not None
         bills: list[Bill] = client.initiate.bills(b.merchant, b.service_id, b.service_number)
         if not bills:
-            raise RuntimeError(
-                f"no bills for {b.merchant}/{b.service_id}/{b.service_number}"
-            )
+            raise RuntimeError(f"no bills for {b.merchant}/{b.service_id}/{b.service_number}")
         bill = bills[0]
         amount = int(bill.amount_local_cur) if bill.amount_local_cur is not None else 0
         self._pick_and_quote(client, cast(PaymentItem, bill), amount)
@@ -256,9 +249,7 @@ class SmokeRunner:
                     "'cashin.collect' is true but 'cashin.customerEmailaddress' is missing"
                 )
             if not (c.service_number and c.service_number.strip()):
-                raise RuntimeError(
-                    "'cashin.collect' is true but 'cashin.serviceNumber' is missing"
-                )
+                raise RuntimeError("'cashin.collect' is true but 'cashin.serviceNumber' is missing")
         items: list[Cashin] = client.masterdata.cashins(c.service_id)
         if not items:
             raise RuntimeError(f"no cashin items for serviceId={c.service_id}")
@@ -279,8 +270,10 @@ class SmokeRunner:
                 c.merchant, c.service_id, c.service_number
             )
             label = "valid" if ok else "invalid"
-            self._detail(f"request:  serviceNumber={c.service_number}"
-                         f" merchant={c.merchant} serviceId={c.service_id}")
+            self._detail(
+                f"request:  serviceNumber={c.service_number}"
+                f" merchant={c.merchant} serviceId={c.service_id}"
+            )
             self._detail(f"response: {label} (HTTP 200 = valid, 404 = invalid)")
         except SmobilpayApiError as exc:
             if exc.error is not None and exc.error.resp_code == 40408:
@@ -321,20 +314,14 @@ class SmokeRunner:
 
     # --- helpers ----------------------------------------------------------
 
-    def _pick_and_quote(
-        self, client: SmobilpayClient, item: PaymentItem, amount: int
-    ) -> None:
+    def _pick_and_quote(self, client: SmobilpayClient, item: PaymentItem, amount: int) -> None:
         """Quote-only path used by every scenario except cashin's collect mode."""
         self._quote_only(client, item, amount)
         self._detail("(intentionally NOT calling /v2/collectstd)")
 
-    def _quote_only(
-        self, client: SmobilpayClient, item: PaymentItem, amount: int
-    ) -> QuoteResponse:
+    def _quote_only(self, client: SmobilpayClient, item: PaymentItem, amount: int) -> QuoteResponse:
         self._dump_model(f"picked {type(item).__name__}", cast(BaseModel, item))
-        quote = client.initiate.quote(
-            QuoteRequest(amount=amount, pay_item_id=item.pay_item_id)
-        )
+        quote = client.initiate.quote(QuoteRequest(amount=amount, pay_item_id=item.pay_item_id))
         self._dump_model("QuoteResponse", quote)
         return quote
 
@@ -433,7 +420,7 @@ class SmokeRunner:
 
     @classmethod
     def _dump_models(
-        cls, label: str, models: list[BaseModel], limit: int | None = None
+        cls, label: str, models: Sequence[BaseModel], limit: int | None = None
     ) -> None:
         """Dump every field of each item in a homogeneous list (capped by `limit`)."""
         shown = models if limit is None else models[:limit]

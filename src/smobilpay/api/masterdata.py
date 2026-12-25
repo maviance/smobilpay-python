@@ -1,4 +1,5 @@
 """Masterdata API group — discovery endpoints for catalog data."""
+
 from __future__ import annotations
 
 from typing import TypeVar
@@ -37,9 +38,7 @@ class MasterdataApi:
 
     def products(self, service_id: int | None = None) -> list[Product]:
         query = {"serviceid": service_id} if service_id is not None else None
-        return _as_list(
-            self._t.request("GET", "/v2/product", query=query, response_model=Product)
-        )
+        return _as_list(self._t.request("GET", "/v2/product", query=query, response_model=Product))
 
     def vouchers(self, service_id: int) -> list[Voucher]:
         return _as_list(

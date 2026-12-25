@@ -1,4 +1,5 @@
 """Unit tests for MasterdataApi — /v2/merchant, /v2/service, /v2/product, etc."""
+
 from __future__ import annotations
 
 import httpx

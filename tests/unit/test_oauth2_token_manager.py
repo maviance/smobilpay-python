@@ -117,9 +117,7 @@ class TestErrorHandling:
     def test_malformed_json_raises_auth_error(self, cfg, client):
         mgr = OAuth2TokenManager(cfg, client)
         with respx.mock(base_url="https://api.example.invalid") as mock:
-            mock.post("/oauth/token").mock(
-                return_value=httpx.Response(200, content=b"not json")
-            )
+            mock.post("/oauth/token").mock(return_value=httpx.Response(200, content=b"not json"))
             with pytest.raises(SmobilpayAuthError):
                 mgr.access_token()
 

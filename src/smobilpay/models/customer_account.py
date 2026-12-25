@@ -1,4 +1,5 @@
 """CustomerAccount — returned by the restricted GET /v2/validate endpoint."""
+
 from __future__ import annotations
 
 from enum import Enum

@@ -1,4 +1,5 @@
 """PaymentStatus — used by /v2/verifytx and /v2/historystd responses."""
+
 from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field

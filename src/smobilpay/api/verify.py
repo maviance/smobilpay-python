@@ -1,4 +1,5 @@
 """Verify API group — /v2/ping, /v2/account, /v2/historystd, /v2/verifytx."""
+
 from __future__ import annotations
 
 from smobilpay.exceptions import SmobilpayError
@@ -15,9 +16,7 @@ class VerifyApi:
     def ping(self) -> Ping:
         result = self._t.request("GET", "/v2/ping", response_model=Ping)
         if not isinstance(result, Ping):
-            raise SmobilpayError(
-                f"GET /v2/ping returned unexpected type: {type(result).__name__}"
-            )
+            raise SmobilpayError(f"GET /v2/ping returned unexpected type: {type(result).__name__}")
         return result
 
     def account(self) -> Account:
@@ -48,8 +47,6 @@ class VerifyApi:
         return result
 
     def _fetch_history(self, query: dict[str, str]) -> list[PaymentStatus]:
-        result = self._t.request(
-            "GET", "/v2/historystd", query=query, response_model=PaymentStatus
-        )
+        result = self._t.request("GET", "/v2/historystd", query=query, response_model=PaymentStatus)
         # HttpTransport returns list[T] when the body is a JSON array.
         return result if isinstance(result, list) else []

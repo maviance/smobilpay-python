@@ -1,4 +1,5 @@
 """Confirm API group — /v2/collectstd (executes a payment against a quote)."""
+
 from __future__ import annotations
 
 from smobilpay.exceptions import SmobilpayError

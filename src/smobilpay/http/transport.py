@@ -6,6 +6,7 @@ and `{respCode,devMsg,usrMsg,link}` error envelope parsing.
 
 API methods are one-liners on top of `HttpTransport.request`.
 """
+
 from __future__ import annotations
 
 import json

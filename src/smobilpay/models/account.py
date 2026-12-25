@@ -1,4 +1,5 @@
 """Account — agent profile, balance, daily collection limits."""
+
 from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field

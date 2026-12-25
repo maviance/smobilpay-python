@@ -3,6 +3,7 @@
 Per-flow blocks (cashout, bill, ...) are optional — a `null` or missing
 block simply skips the corresponding scenario.
 """
+
 from __future__ import annotations
 
 import os

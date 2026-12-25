@@ -108,7 +108,12 @@ class TestQueryParams:
             transport.request(
                 "GET",
                 "/v2/subscription",
-                query={"merchant": "X", "serviceid": 1, "serviceNumber": None, "customerNumber": "C"},
+                query={
+                    "merchant": "X",
+                    "serviceid": 1,
+                    "serviceNumber": None,
+                    "customerNumber": "C",
+                },
             )
             params = route.calls.last.request.url.params
             assert "serviceNumber" not in params
@@ -124,7 +129,11 @@ class TestRetryOn401:
                     _ok_token(),
                     httpx.Response(
                         200,
-                        json={"access_token": "BEARER2", "token_type": "Bearer", "expires_in": 3600},
+                        json={
+                            "access_token": "BEARER2",
+                            "token_type": "Bearer",
+                            "expires_in": 3600,
+                        },
                     ),
                 ]
             )

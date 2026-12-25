@@ -1,4 +1,5 @@
 """Unit tests for AccountValidationApi — /v2/verify, /v2/validate."""
+
 from __future__ import annotations
 
 import httpx
@@ -36,7 +37,9 @@ class TestVerifyServiceNumber:
         with respx.mock(base_url="https://api.example.invalid") as mock:
             mock.post("/oauth/token").mock(return_value=_ok_token())
             route = mock.get("/v2/verify").mock(return_value=httpx.Response(200))
-            ok = api.verify_service_number(merchant="ENEO", service_id=10039, service_number="203157530")
+            ok = api.verify_service_number(
+                merchant="ENEO", service_id=10039, service_number="203157530"
+            )
             assert ok is True
             params = route.calls.last.request.url.params
             assert params["merchant"] == "ENEO"
@@ -55,7 +58,9 @@ class TestVerifyServiceNumber:
         with respx.mock(base_url="https://api.example.invalid") as mock:
             mock.post("/oauth/token").mock(return_value=_ok_token())
             mock.get("/v2/verify").mock(
-                return_value=httpx.Response(400, json={"respCode": 40408, "devMsg": "not supported"})
+                return_value=httpx.Response(
+                    400, json={"respCode": 40408, "devMsg": "not supported"}
+                )
             )
             with pytest.raises(SmobilpayApiError):
                 api.verify_service_number("ENEO", 10039, "x")
@@ -73,4 +78,4 @@ class TestValidateAccount:
             assert acct.status is AccountStatus.VERIFIED
             params = route.calls.last.request.url.params
             assert params["destination"] == "237677389120"
-            assert params["serviceId"] == "20053"   # camelCase!
+            assert params["serviceId"] == "20053"  # camelCase!

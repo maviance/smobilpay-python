@@ -1,4 +1,5 @@
 """Common models shared across endpoint responses: error envelope, I18n, codes."""
+
 from __future__ import annotations
 
 from typing import Annotated

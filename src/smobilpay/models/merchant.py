@@ -1,4 +1,5 @@
 """Merchant model + status enum."""
+
 from __future__ import annotations
 
 from enum import Enum
@@ -18,7 +19,7 @@ class Merchant(BaseModel):
 
     merchant: str
     name: str
-    description: str | None = None      # server returns null in practice
+    description: str | None = None  # server returns null in practice
     country: CountryCode
     status: MerchantStatus
     category: str | None = None  # deprecated per spec
