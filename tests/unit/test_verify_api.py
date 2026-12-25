@@ -105,6 +105,18 @@ class TestNonListResponse:
 
 @pytest.mark.unit
 class TestVerifyTransaction:
+    @pytest.mark.parametrize(
+        "path,method",
+        [("/v2/verifytx", "verify_transaction"), ("/v2/historystd", "history_by_trid")],
+    )
+    def test_numeric_serviceid_is_accepted(self, api, load_fixture, path, method):
+        row = {**load_fixture("payment_status"), "serviceid": 20053}
+        with respx.mock(base_url="https://api.example.invalid") as mock:
+            mock.post("/oauth/token").mock(return_value=_ok_token())
+            mock.get(path).mock(return_value=httpx.Response(200, json=[row]))
+            rows = getattr(api, method)(trid="client-tx-1")
+            assert rows[0].serviceid == "20053"
+
     def test_calls_get_v2_verifytx_with_ptn(self, api, load_fixture):
         with respx.mock(base_url="https://api.example.invalid") as mock:
             mock.post("/oauth/token").mock(return_value=_ok_token())

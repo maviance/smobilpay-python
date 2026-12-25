@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictStr
 
-from smobilpay.models.collection import PaymentStatusType
+from smobilpay.models.collection import StatusField
 from smobilpay.models.common import CurrencyCode
 
 
@@ -21,7 +21,11 @@ class Commission(BaseModel):
 
 class PaymentStatus(BaseModel):
     model_config = ConfigDict(
-        frozen=True, populate_by_name=True, extra="ignore", hide_input_in_errors=True
+        frozen=True,
+        populate_by_name=True,
+        extra="ignore",
+        hide_input_in_errors=True,
+        coerce_numbers_to_str=True,  # the server passes some core values on as numbers
     )
 
     ptn: str
@@ -37,10 +41,10 @@ class PaymentStatus(BaseModel):
     local_cur: CurrencyCode = Field(alias="localCur")
     system_cur: CurrencyCode = Field(alias="systemCur")
     pin: str | None = None
-    status: PaymentStatusType
+    status: StatusField
     pay_item_id: str | None = Field(default=None, alias="payItemId")
     pay_item_descr: str | None = Field(default=None, alias="payItemDescr")
-    error_code: int | str | None = Field(
+    error_code: int | StrictStr | None = Field(
         default=None, alias="errorCode", union_mode="left_to_right"
     )
     tag: str | None = Field(default=None, max_length=50)

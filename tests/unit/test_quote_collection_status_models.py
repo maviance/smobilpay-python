@@ -69,6 +69,16 @@ class TestCollectionResponse:
         assert c.veri_code == "V-001"
         assert c.tag == "myTag1"
 
+    def test_numbers_become_strings(self, load_fixture):
+        numbers = {"ptn": 1, "receiptNumber": 2, "veriCode": 3, "trid": 4, "payItemId": 5}
+        c = CollectionResponse.model_validate({**load_fixture("collection_response"), **numbers})
+        assert (c.ptn, c.receipt_number, c.veri_code, c.trid, c.pay_item_id) == tuple("12345")
+
+    @pytest.mark.parametrize("field", ["ptn", "status"])
+    def test_boolean_is_rejected(self, load_fixture, field):
+        with pytest.raises(ValidationError):
+            CollectionResponse.model_validate({**load_fixture("collection_response"), field: True})
+
 
 @pytest.mark.unit
 class TestPaymentStatus:
@@ -91,6 +101,11 @@ class TestPaymentStatus:
     def test_error_code_may_be_a_number_or_a_string(self, load_fixture, wire, parsed):
         payload = {**load_fixture("payment_status"), "errorCode": wire}
         assert PaymentStatus.model_validate(payload).error_code == parsed
+
+    @pytest.mark.parametrize("field,value", [("ptn", True), ("errorCode", 1.5)])
+    def test_wrong_type_is_still_rejected(self, load_fixture, field, value):
+        with pytest.raises(ValidationError):
+            PaymentStatus.model_validate({**load_fixture("payment_status"), field: value})
 
     def test_null_fields_and_string_prices_accepted(self, load_fixture):
         payload = load_fixture("payment_status")

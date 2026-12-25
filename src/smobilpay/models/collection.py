@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from enum import Enum
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from smobilpay.models.common import CurrencyCode
 
@@ -32,6 +33,16 @@ class PaymentStatusType(str, Enum):
         return cls.UNKNOWN if isinstance(value, str) else None
 
 
+def _reject_number(value: object) -> object:
+    # pydantic 2.6 applies `coerce_numbers_to_str` to enums too: 1 would become UNKNOWN.
+    if isinstance(value, (int, float)):
+        raise ValueError("must be a string")
+    return value
+
+
+StatusField = Annotated[PaymentStatusType, BeforeValidator(_reject_number)]
+
+
 class CollectionRequest(BaseModel):
     model_config = ConfigDict(frozen=True, populate_by_name=True, extra="forbid")
 
@@ -50,7 +61,11 @@ class CollectionRequest(BaseModel):
 
 class CollectionResponse(BaseModel):
     model_config = ConfigDict(
-        frozen=True, populate_by_name=True, extra="ignore", hide_input_in_errors=True
+        frozen=True,
+        populate_by_name=True,
+        extra="ignore",
+        hide_input_in_errors=True,
+        coerce_numbers_to_str=True,  # the server passes some core values on as numbers
     )
 
     ptn: str = Field(pattern=r"\S")
@@ -64,7 +79,7 @@ class CollectionResponse(BaseModel):
     system_cur: CurrencyCode = Field(alias="systemCur")
     trid: str | None = None
     pin: str | None = None
-    status: PaymentStatusType
+    status: StatusField
     pay_item_id: str | None = Field(default=None, alias="payItemId")
     pay_item_descr: str | None = Field(default=None, alias="payItemDescr")
     tag: str | None = Field(default=None, max_length=50)
