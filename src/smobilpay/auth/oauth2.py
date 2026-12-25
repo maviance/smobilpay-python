@@ -6,8 +6,11 @@ Mints, caches, and refreshes tokens via POST /oauth/token.
 from __future__ import annotations
 
 import base64
+import re
 import threading
 from collections.abc import Callable
+from concurrent.futures import CancelledError, Future
+from concurrent.futures import TimeoutError as FutureTimeoutError
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -15,6 +18,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from smobilpay.config import SmobilpayConfig
 from smobilpay.exceptions import SmobilpayAuthError
+from smobilpay.http.exchange import send
 
 
 class OAuth2Token(BaseModel):
@@ -49,11 +53,14 @@ class OAuth2TokenManager:
       `config.token_refresh_skew_seconds` of expiry.
     - `refresh()` unconditionally mints a fresh token (used by the smoke-test
       "token refresh" scenario).
-    - `invalidate()` drops the cached token (used by HttpTransport when a /v2/*
-      call returns 401 — the next access_token() call mints fresh).
+    - `invalidate(rejected)` drops the cached token if it is still the rejected
+      one (used by HttpTransport when a /v2/* call returns 401). A newer token
+      that another caller already minted stays. Without an argument it always
+      drops the cached token.
 
     Thread-safe via an internal Lock. The token cache is shared across the
-    process; concurrent callers observe a single in-flight mint.
+    process; callers that overlap a mint wait for it and share its outcome,
+    success or failure.
     """
 
     _MINT_PATH = "/oauth/token"
@@ -71,6 +78,7 @@ class OAuth2TokenManager:
         self._now = now
         self._lock = threading.Lock()
         self._cached: OAuth2Token | None = None
+        self._minting: Future[OAuth2Token] | None = None
 
     @property
     def cached_token(self) -> OAuth2Token | None:
@@ -78,40 +86,59 @@ class OAuth2TokenManager:
             return self._cached
 
     def access_token(self) -> str:
-        # Sample `now` exactly once per public call so injected clocks remain
-        # deterministic across the fast-path check, the locked re-check, and
-        # the mint's issued-at calculation.
-        now = self._now()
-        snapshot = self._cached
-        if snapshot is not None and not snapshot.is_expired(
-            now, self._config.token_refresh_skew_seconds
-        ):
-            return snapshot.access_token
-        return self._mint_and_cache(now)
+        return self._obtain(use_cache=True)
 
     def refresh(self) -> str:
-        now = self._now()
-        with self._lock:
-            minted = self._mint(now)
-            self._cached = minted
-            return minted.access_token
+        return self._obtain(use_cache=False)
 
-    def invalidate(self) -> None:
+    def invalidate(self, rejected: str | None = None) -> None:
         with self._lock:
-            self._cached = None
+            if rejected is None or (
+                self._cached is not None and self._cached.access_token == rejected
+            ):
+                self._cached = None
 
     # --- internals --------------------------------------------------------
 
-    def _mint_and_cache(self, now: datetime) -> str:
+    def _obtain(self, *, use_cache: bool) -> str:
+        # Sample `now` once so injected clocks remain deterministic across the
+        # expiry check and the mint's issued-at calculation.
+        now = self._now()
         with self._lock:
-            snapshot = self._cached
-            if snapshot is not None and not snapshot.is_expired(
-                now, self._config.token_refresh_skew_seconds
+            if (
+                use_cache
+                and self._cached is not None
+                and not self._cached.is_expired(now, self._config.token_refresh_skew_seconds)
             ):
-                return snapshot.access_token
+                return self._cached.access_token
+            running = self._minting
+            if running is None:
+                mine = self._minting = Future()
+        if running is not None:
+            try:
+                return running.result(self._config.request_timeout_seconds).access_token
+            except CancelledError:
+                return self._obtain(use_cache=use_cache)
+            except FutureTimeoutError as exc:
+                raise SmobilpayAuthError(
+                    0, None, "timed out waiting for another caller's token request"
+                ) from exc
+
+        try:
             minted = self._mint(now)
-            self._cached = minted
+            with self._lock:
+                self._cached = minted
+            mine.set_result(minted)
             return minted.access_token
+        except SmobilpayAuthError as exc:
+            mine.set_exception(exc)
+            raise
+        finally:
+            with self._lock:
+                self._minting = None
+            # No effect once there is an outcome. Without one this caller was interrupted
+            # (e.g. KeyboardInterrupt), and one of the waiting callers mints instead.
+            mine.cancel()
 
     def _mint(self, issued_at: datetime) -> OAuth2Token:
         url = f"{self._config.base_url}{self._MINT_PATH}"
@@ -123,7 +150,9 @@ class OAuth2TokenManager:
             "Accept": "application/json",
         }
         try:
-            resp = self._client.post(
+            resp = send(
+                self._client,
+                "POST",
                 url,
                 headers=headers,
                 content=self._GRANT_BODY,
@@ -134,16 +163,11 @@ class OAuth2TokenManager:
 
         if not 200 <= resp.status_code < 300:
             oauth_error = self._try_read_oauth_error(resp)
-            detail = ""
-            if resp.text:
-                truncated = resp.text if len(resp.text) <= 200 else resp.text[:200] + "..."
-                detail = f": {truncated}"
             raise SmobilpayAuthError(
                 resp.status_code,
                 oauth_error,
                 f"OAuth token mint failed (HTTP {resp.status_code})"
-                + (f", error={oauth_error}" if oauth_error else "")
-                + detail,
+                + (f", error={oauth_error}" if oauth_error else ""),
             )
 
         try:
@@ -153,19 +177,35 @@ class OAuth2TokenManager:
                 resp.status_code, None, f"OAuth token response was not JSON: {exc}"
             ) from exc
 
-        access_token = payload.get("access_token")
-        expires_in = payload.get("expires_in")
-        if not isinstance(access_token, str) or not access_token:
+        if not isinstance(payload, dict):
             raise SmobilpayAuthError(
-                resp.status_code, None, "OAuth token response missing 'access_token'"
-            )
-        if not isinstance(expires_in, int) or expires_in <= 0:
-            raise SmobilpayAuthError(
-                resp.status_code, None, "OAuth token response missing or invalid 'expires_in'"
+                resp.status_code, None, "OAuth token response was not a JSON object"
             )
 
+        access_token = payload.get("access_token")
+        # Visible ASCII only: anything else is not a valid header value, and the
+        # HTTP library would quote the bearer in its error message.
+        if not isinstance(access_token, str) or not re.fullmatch(r"[!-~]+", access_token):
+            raise SmobilpayAuthError(
+                resp.status_code, None, "OAuth token response missing or invalid 'access_token'"
+            )
         token_type = payload.get("token_type", "Bearer")
-        expires_at = issued_at + timedelta(seconds=expires_in)
+        if not isinstance(token_type, str):
+            raise SmobilpayAuthError(
+                resp.status_code, None, "OAuth token response has an invalid 'token_type'"
+            )
+        try:
+            expires_in = payload["expires_in"]
+            if isinstance(expires_in, bool):
+                raise ValueError("a boolean is not a lifetime")
+            expires_at = issued_at + timedelta(seconds=float(expires_in))
+            if expires_at <= issued_at:
+                raise ValueError("the lifetime must be positive")
+        except (KeyError, TypeError, ValueError, OverflowError):
+            raise SmobilpayAuthError(
+                resp.status_code, None, "OAuth token response missing or invalid 'expires_in'"
+            ) from None
+
         return OAuth2Token(access_token=access_token, token_type=token_type, expires_at=expires_at)
 
     @staticmethod

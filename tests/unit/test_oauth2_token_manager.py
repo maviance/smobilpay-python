@@ -1,3 +1,5 @@
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 import httpx
@@ -163,6 +165,68 @@ class TestErrorHandling:
             with pytest.raises(SmobilpayAuthError):
                 mgr.access_token()
 
+    @pytest.mark.parametrize("expires_in", [3600, 3600.5, "3600", "3600.0"])
+    def test_numeric_expires_in_accepted(self, cfg, client, expires_in):
+        mgr = OAuth2TokenManager(cfg, client)
+        with respx.mock(base_url="https://api.example.invalid") as mock:
+            mock.post("/oauth/token").mock(return_value=_mint_response("tok", expires_in))
+            assert mgr.access_token() == "tok"
+            assert mgr.cached_token is not None
+            lifetime = mgr.cached_token.expires_at - datetime.now(timezone.utc)
+            assert 3590 < lifetime.total_seconds() <= 3601
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            b"",
+            b"null",
+            b"[]",
+            b'"SECRET"',
+            *(
+                b'{"access_token": "SECRET", "expires_in": ' + value + b"}"
+                for value in (
+                    b"true",
+                    b"null",
+                    b'"soon"',
+                    b'""',
+                    b'"0"',
+                    b'"-5"',
+                    b"[3600]",
+                    b"NaN",
+                    b"Infinity",
+                    b'"inf"',
+                    b"1e300",
+                    b"9" * 400,
+                )
+            ),
+            b'{"access_token": "SECRET", "expires_in": 3600, "token_type": null}',
+            b'{"access_token": "SECRET", "expires_in": 3600, "token_type": ["SECRET"]}',
+            b'{"access_token": "", "expires_in": 3600}',
+            b'{"access_token": ["SECRET"], "expires_in": 3600}',
+            b'{"access_token": "SECRET\\r\\nX-Injected: 1", "expires_in": 3600}',
+            b'{"access_token": "SECRET\xc3\xa9", "expires_in": 3600}',
+        ],
+    )
+    def test_malformed_payload_raises_auth_error_without_echoing_it(self, cfg, client, body):
+        mgr = OAuth2TokenManager(cfg, client)
+        with respx.mock(base_url="https://api.example.invalid") as mock:
+            mock.post("/oauth/token").mock(return_value=httpx.Response(200, content=body))
+            with pytest.raises(SmobilpayAuthError) as exc:
+                mgr.access_token()
+            assert "SECRET" not in str(exc.value)
+            assert mgr.cached_token is None
+
+    def test_error_body_stays_out_of_the_message(self, cfg, client):
+        mgr = OAuth2TokenManager(cfg, client)
+        with respx.mock(base_url="https://api.example.invalid") as mock:
+            mock.post("/oauth/token").mock(
+                return_value=httpx.Response(502, content=b"Authorization: Basic SECRET")
+            )
+            with pytest.raises(SmobilpayAuthError) as exc:
+                mgr.access_token()
+            assert "HTTP 502" in str(exc.value)
+            assert "SECRET" not in str(exc.value)
+
 
 @pytest.mark.unit
 class TestInvalidate:
@@ -176,3 +240,65 @@ class TestInvalidate:
             mgr.invalidate()
             mgr.access_token()
             assert route.call_count == 2
+
+    def test_invalidate_with_rejected_token_only_drops_that_one(self, cfg, client):
+        mgr = OAuth2TokenManager(cfg, client)
+        with respx.mock(base_url="https://api.example.invalid") as mock:
+            mock.post("/oauth/token").mock(side_effect=[_mint_response("a"), _mint_response("b")])
+            assert mgr.access_token() == "a"
+            mgr.invalidate("older")
+            assert mgr.access_token() == "a"
+            mgr.invalidate("a")
+            assert mgr.access_token() == "b"
+
+
+@pytest.mark.unit
+class TestConcurrentMints:
+    """Calls that overlap a mint wait for it and share its outcome."""
+
+    @staticmethod
+    def _run(cfg, respond, *names):
+        """Call the named manager methods in parallel; return (outcomes, mint count).
+
+        `respond(n)` answers the n-th mint, after the other callers had time to queue up.
+        """
+        mints: list[int] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            mints.append(1)
+            count = len(mints)
+            time.sleep(0.3)
+            return respond(count)
+
+        mgr = OAuth2TokenManager(cfg, httpx.Client(transport=httpx.MockTransport(handler)))
+
+        def call(name: str) -> object:
+            try:
+                return getattr(mgr, name)()
+            except BaseException as exc:
+                return exc
+
+        with ThreadPoolExecutor(len(names)) as pool:
+            return list(pool.map(call, names)), len(mints)
+
+    def test_first_mint_and_refresh_share_one_request(self, cfg):
+        outcomes, mints = self._run(
+            cfg, lambda n: _mint_response(f"T{n}"), "access_token", "refresh", "refresh"
+        )
+        assert outcomes == ["T1", "T1", "T1"]
+        assert mints == 1
+
+    def test_failure_is_shared(self, cfg):
+        outcomes, mints = self._run(cfg, lambda n: httpx.Response(503), *["access_token"] * 4)
+        assert [type(o) for o in outcomes] == [SmobilpayAuthError] * 4
+        assert mints == 1
+
+    def test_interrupted_caller_does_not_fail_the_others(self, cfg):
+        def respond(n: int) -> httpx.Response:
+            if n == 1:
+                raise KeyboardInterrupt
+            return _mint_response("T2")
+
+        outcomes, mints = self._run(cfg, respond, *["access_token"] * 3)
+        assert sorted(str(o) for o in outcomes) == ["", "T2", "T2"]
+        assert mints == 2
