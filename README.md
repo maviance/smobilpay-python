@@ -25,7 +25,7 @@ services, and drive a payment UI from the static catalog.
 
 ## Requirements
 
-- **Python 3.9 or newer** at runtime and at build time.
+- **Python 3.10 or newer** at runtime and at build time.
 - Network access to the base URL issued by Maviance support.
 - An OAuth 2.0 credential pair (`publicKey` / `secretKey`) issued during
   partner onboarding.

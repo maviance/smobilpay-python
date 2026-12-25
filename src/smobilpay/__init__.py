@@ -4,7 +4,7 @@ from smobilpay.client import SmobilpayClient
 from smobilpay.config import SmobilpayConfig
 from smobilpay.exceptions import SmobilpayApiError, SmobilpayAuthError, SmobilpayError
 
-__version__ = "0.1.0"
+__version__ = "3.2.0"
 __all__ = [
     "SmobilpayApiError",
     "SmobilpayAuthError",
