@@ -384,7 +384,7 @@ class SmokeRunner:
             )
         except SmobilpayApiError as exc:
             self._counters.failed += 1
-            print(f"FAIL {name} - API error (HTTP {exc.http_status})")
+            print(f"FAIL {name} - {exc}")
             if exc.error is not None:
                 self._detail(f"respCode: {exc.error.resp_code}")
                 self._detail(f"devMsg:   {exc.error.dev_msg}")
