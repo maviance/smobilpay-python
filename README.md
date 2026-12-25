@@ -84,6 +84,11 @@ The base URL must use `https`. Plain `http` is accepted only for
 `localhost`, `127.0.0.1`, and `::1`. `request_timeout_seconds` (default 30)
 limits each HTTP exchange as a whole, including the response body.
 
+An `httpx.Client` of your own, passed as `SmobilpayClient(config, http_client=...)`,
+must use a transport based on `httpcore` (such as `httpx.HTTPTransport`) and must
+not replace the `trace` request extension, because the client uses it to stop a
+request whose timeout was already reported.
+
 ### Collecting a payment
 
 `client.confirm.collect(...)` actually moves money. Wire it up only after
