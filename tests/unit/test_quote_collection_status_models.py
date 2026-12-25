@@ -1,9 +1,11 @@
 import pytest
+from pydantic import ValidationError
 
 from smobilpay.models import (
     AccountStatus,
     CollectionRequest,
     CollectionResponse,
+    Commission,
     CustomerAccount,
     PaymentStatus,
     PaymentStatusType,
@@ -84,6 +86,52 @@ class TestPaymentStatus:
         payload["errorCode"] = None
         s = PaymentStatus.model_validate(payload)
         assert s.error_code is None
+
+    @pytest.mark.parametrize("wire,parsed", [(703202, 703202), ("703202", 703202), ("E-7", "E-7")])
+    def test_error_code_may_be_a_number_or_a_string(self, load_fixture, wire, parsed):
+        payload = {**load_fixture("payment_status"), "errorCode": wire}
+        assert PaymentStatus.model_validate(payload).error_code == parsed
+
+    def test_null_fields_and_string_prices_accepted(self, load_fixture):
+        payload = load_fixture("payment_status")
+        payload.update(dict.fromkeys(["trid", "pin", "tag", "clearingDate", "payItemId"]))
+        payload["priceLocalCur"] = "1234.00"
+        s = PaymentStatus.model_validate(payload)
+        assert s.trid is None
+        assert s.price_local_cur == 1234.0
+
+    def test_commission_is_optional(self, load_fixture):
+        payload = load_fixture("payment_status")
+        assert PaymentStatus.model_validate(payload).commission is None
+        payload["commission"] = {"earnings": 2.5, "currency": "XAF"}
+        s = PaymentStatus.model_validate(payload)
+        assert s.commission == Commission(earnings=2.5, currency="XAF")
+
+    @pytest.mark.parametrize(
+        "status",
+        [
+            "PENDING",
+            "SUCCESS",
+            "ERRORED",
+            "REVERSED",
+            "DEBITED",
+            "INPROCESS",
+            "UNDERINVESTIGATION",
+            "ERROREDREFUNDED",
+        ],
+    )
+    def test_known_statuses(self, load_fixture, status):
+        payload = {**load_fixture("payment_status"), "status": status}
+        assert PaymentStatus.model_validate(payload).status.value == status
+
+    def test_new_status_becomes_unknown(self, load_fixture):
+        payload = {**load_fixture("payment_status"), "status": "BRANDNEW"}
+        assert PaymentStatus.model_validate(payload).status is PaymentStatusType.UNKNOWN
+
+    @pytest.mark.parametrize("status", [None, 1, ["SUCCESS"]])
+    def test_status_that_is_not_a_string_is_rejected(self, load_fixture, status):
+        with pytest.raises(ValidationError):
+            PaymentStatus.model_validate({**load_fixture("payment_status"), "status": status})
 
 
 @pytest.mark.unit

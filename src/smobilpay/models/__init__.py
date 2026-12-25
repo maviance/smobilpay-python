@@ -15,7 +15,7 @@ from smobilpay.models.payment_item import (
     Topup,
     Voucher,
 )
-from smobilpay.models.payment_status import PaymentStatus
+from smobilpay.models.payment_status import Commission, PaymentStatus
 from smobilpay.models.ping import Ping
 from smobilpay.models.quote import QuoteRequest, QuoteResponse
 from smobilpay.models.service import Service, ServiceStatus, ServiceType
@@ -32,6 +32,7 @@ __all__ = [
     "Cashout",
     "CollectionRequest",
     "CollectionResponse",
+    "Commission",
     "CountryCode",
     "CurrencyCode",
     "CustomerAccount",

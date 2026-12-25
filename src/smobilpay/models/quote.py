@@ -15,9 +15,11 @@ class QuoteRequest(BaseModel):
 
 
 class QuoteResponse(BaseModel):
-    model_config = ConfigDict(frozen=True, populate_by_name=True, extra="ignore")
+    model_config = ConfigDict(
+        frozen=True, populate_by_name=True, extra="ignore", hide_input_in_errors=True
+    )
 
-    quote_id: str = Field(alias="quoteId")
+    quote_id: str = Field(alias="quoteId", pattern=r"\S")
     expires_at: str = Field(alias="expiresAt")
     pay_item_id: str = Field(alias="payItemId")
     amount_local_cur: float = Field(alias="amountLocalCur")

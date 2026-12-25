@@ -15,7 +15,9 @@ CountryCode = Annotated[str, StringConstraints(min_length=3, max_length=3)]
 class ApiError(BaseModel):
     """Standard `{respCode, devMsg, usrMsg, link}` envelope returned on 4xx/5xx."""
 
-    model_config = ConfigDict(frozen=True, populate_by_name=True, extra="ignore")
+    model_config = ConfigDict(
+        frozen=True, populate_by_name=True, extra="ignore", hide_input_in_errors=True
+    )
 
     resp_code: int = Field(alias="respCode")
     dev_msg: str = Field(alias="devMsg")
@@ -32,7 +34,9 @@ class I18nText(BaseModel):
     individual entries — we tolerate that.
     """
 
-    model_config = ConfigDict(frozen=True, populate_by_name=True, extra="ignore")
+    model_config = ConfigDict(
+        frozen=True, populate_by_name=True, extra="ignore", hide_input_in_errors=True
+    )
 
     language: str = Field(min_length=1)
     local_text: str | None = Field(default=None, alias="localText")

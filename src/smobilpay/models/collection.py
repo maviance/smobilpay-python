@@ -10,10 +10,26 @@ from smobilpay.models.common import CurrencyCode
 
 
 class PaymentStatusType(str, Enum):
+    """Status of a payment as reported by the core system.
+
+    PENDING, DEBITED, INPROCESS, UNDERINVESTIGATION, and UNKNOWN are not final:
+    keep polling /v2/verifytx. UNKNOWN stands for any value this version of the
+    library does not know.
+    """
+
     REVERSED = "REVERSED"
     PENDING = "PENDING"
     ERRORED = "ERRORED"
     SUCCESS = "SUCCESS"
+    DEBITED = "DEBITED"
+    INPROCESS = "INPROCESS"
+    UNDERINVESTIGATION = "UNDERINVESTIGATION"
+    ERROREDREFUNDED = "ERROREDREFUNDED"
+    UNKNOWN = "UNKNOWN"
+
+    @classmethod
+    def _missing_(cls, value: object) -> PaymentStatusType | None:
+        return cls.UNKNOWN if isinstance(value, str) else None
 
 
 class CollectionRequest(BaseModel):
@@ -33,9 +49,11 @@ class CollectionRequest(BaseModel):
 
 
 class CollectionResponse(BaseModel):
-    model_config = ConfigDict(frozen=True, populate_by_name=True, extra="ignore")
+    model_config = ConfigDict(
+        frozen=True, populate_by_name=True, extra="ignore", hide_input_in_errors=True
+    )
 
-    ptn: str
+    ptn: str = Field(pattern=r"\S")
     timestamp: str
     agent_balance: float = Field(alias="agentBalance")
     receipt_number: str = Field(alias="receiptNumber")

@@ -26,7 +26,9 @@ class ServiceType(str, Enum):
 
 
 class Service(BaseModel):
-    model_config = ConfigDict(frozen=True, populate_by_name=True, extra="ignore")
+    model_config = ConfigDict(
+        frozen=True, populate_by_name=True, extra="ignore", hide_input_in_errors=True
+    )
 
     serviceid: int
     merchant: str

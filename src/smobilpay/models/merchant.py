@@ -15,7 +15,9 @@ class MerchantStatus(str, Enum):
 
 
 class Merchant(BaseModel):
-    model_config = ConfigDict(frozen=True, populate_by_name=True, extra="ignore")
+    model_config = ConfigDict(
+        frozen=True, populate_by_name=True, extra="ignore", hide_input_in_errors=True
+    )
 
     merchant: str
     name: str

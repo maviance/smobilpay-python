@@ -5,6 +5,7 @@ import respx
 from smobilpay.api.initiate import InitiateApi
 from smobilpay.auth.oauth2 import OAuth2TokenManager
 from smobilpay.config import SmobilpayConfig
+from smobilpay.exceptions import SmobilpayError
 from smobilpay.http.transport import HttpTransport
 from smobilpay.models import Bill, QuoteRequest, QuoteResponse, Subscription
 
@@ -41,6 +42,15 @@ class TestBills:
             assert params["merchant"] == "ENEO"
             assert params["serviceid"] == "10039"
             assert params["serviceNumber"] == "203157530"
+
+    def test_single_object_raises(self, api, load_fixture):
+        with respx.mock(base_url="https://api.example.invalid") as mock:
+            mock.post("/oauth/token").mock(return_value=_ok_token())
+            mock.get("/v2/bill").mock(
+                return_value=httpx.Response(200, json=load_fixture("bill_response"))
+            )
+            with pytest.raises(SmobilpayError):
+                api.bills(merchant="ENEO", service_id=10039, service_number="203157530")
 
 
 @pytest.mark.unit
@@ -90,3 +100,22 @@ class TestQuote:
             body = route.calls.last.request.read().replace(b" ", b"")
             assert b'"payItemId":"PI-1"' in body
             assert b'"amount":500' in body
+
+    @pytest.mark.parametrize("quote_id", [None, "", " "])
+    def test_response_without_quote_id_raises(self, api, load_fixture, quote_id):
+        with respx.mock(base_url="https://api.example.invalid") as mock:
+            mock.post("/oauth/token").mock(return_value=_ok_token())
+            mock.post("/v2/quotestd").mock(
+                return_value=httpx.Response(
+                    200, json={**load_fixture("quote_response"), "quoteId": quote_id}
+                )
+            )
+            with pytest.raises(SmobilpayError):
+                api.quote(QuoteRequest(amount=500, pay_item_id="PI-1"))
+
+    def test_empty_response_raises(self, api):
+        with respx.mock(base_url="https://api.example.invalid") as mock:
+            mock.post("/oauth/token").mock(return_value=_ok_token())
+            mock.post("/v2/quotestd").mock(return_value=httpx.Response(200))
+            with pytest.raises(SmobilpayError):
+                api.quote(QuoteRequest(amount=500, pay_item_id="PI-1"))
