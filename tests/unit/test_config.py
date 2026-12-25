@@ -55,6 +55,34 @@ class TestSmobilpayConfigValidation:
                 request_timeout_seconds=-1,
             )
 
+    @pytest.mark.parametrize(
+        "base_url",
+        [
+            "http://api.example.invalid",
+            "http://localhost.example.invalid",
+            "https://",
+            "/v2",
+            "api.example.invalid",
+            "https://user:hunter2@api.example.invalid",
+            "https://user@api.example.invalid",
+            "https://api.example.invalid?hunter2",
+            "https://api.example.invalid/?",
+            "https://api.example.invalid/#hunter2",
+            "ftp://user:hunter2@api.example.invalid",
+        ],
+    )
+    def test_unsafe_base_url_rejected_without_echoing_it(self, base_url):
+        with pytest.raises(ValidationError) as exc:
+            SmobilpayConfig(base_url=base_url, public_key="pub", secret_key="sec")
+        assert "hunter2" not in str(exc.value)
+
+    @pytest.mark.parametrize(
+        "base_url", ["http://localhost:8080", "http://127.0.0.1:8080", "http://[::1]:8080"]
+    )
+    def test_http_allowed_for_loopback(self, base_url):
+        cfg = SmobilpayConfig(base_url=base_url, public_key="pub", secret_key="sec")
+        assert cfg.base_url == base_url
+
     def test_non_http_scheme_rejected(self):
         with pytest.raises(ValidationError):
             SmobilpayConfig(
@@ -79,6 +107,14 @@ class TestSmobilpayConfigValidation:
                 secret_key="\t\n",
             )
 
+    def test_validation_error_does_not_echo_the_secret(self):
+        with pytest.raises(ValidationError) as exc:
+            SmobilpayConfig(
+                base_url="https://api.example.invalid",
+                secret_key="SECRET_DO_NOT_LEAK",
+            )  # type: ignore[call-arg]
+        assert "SECRET" not in str(exc.value)
+
 
 @pytest.mark.unit
 class TestSmobilpayConfigImmutability:
@@ -94,13 +130,13 @@ class TestSmobilpayConfigImmutability:
 
 @pytest.mark.unit
 class TestRepr:
-    def test_repr_masks_secret_key(self):
+    def test_default_output_omits_secret_key(self):
         cfg = SmobilpayConfig(
             base_url="https://api.example.invalid",
             public_key="public123",
             secret_key="SECRET_DO_NOT_LEAK",
         )
-        r = repr(cfg)
-        assert "SECRET_DO_NOT_LEAK" not in r
-        assert "public123" in r
-        assert "SE***" in r
+        for output in (repr(cfg), str(cfg), str(cfg.model_dump()), cfg.model_dump_json()):
+            assert "SE" not in output
+            assert "public123" in output
+        assert cfg.secret_key == "SECRET_DO_NOT_LEAK"

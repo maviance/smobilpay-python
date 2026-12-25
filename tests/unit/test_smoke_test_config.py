@@ -30,6 +30,17 @@ class TestSmokeTestConfigLoad:
         with pytest.raises(ValidationError):
             SmokeTestConfig.model_validate({"baseUrl": "https://x"})
 
+    def test_secret_key_stays_out_of_output_and_errors(self):
+        from pydantic import ValidationError
+
+        data = {"baseUrl": "https://x", "secretKey": "SECRET_DO_NOT_LEAK"}
+        with pytest.raises(ValidationError) as exc:
+            SmokeTestConfig.model_validate(data)
+        cfg = SmokeTestConfig.model_validate({**data, "publicKey": "pub"})
+        for output in (str(exc.value), repr(cfg), str(cfg), cfg.model_dump_json()):
+            assert "SECRET" not in output
+        assert cfg.secret_key == "SECRET_DO_NOT_LEAK"
+
     def test_skips_fields_at_null(self):
         cfg = SmokeTestConfig.model_validate(
             {

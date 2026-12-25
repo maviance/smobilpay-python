@@ -43,7 +43,7 @@ class TestOAuth2Token:
         tok = OAuth2Token(access_token="t", token_type="Bearer", expires_at=now)
         assert tok.is_expired(now=now, skew_seconds=0)
 
-    def test_repr_masks_access_token(self):
+    def test_default_output_omits_access_token(self):
         from datetime import datetime, timezone
 
         tok = OAuth2Token(
@@ -51,6 +51,7 @@ class TestOAuth2Token:
             token_type="Bearer",
             expires_at=datetime.now(timezone.utc),
         )
-        r = repr(tok)
-        assert "SECRET_BEARER_DO_NOT_LEAK" not in r
-        assert "eyJhbGciO..." in r or "eyJhbGci..." in r  # first 8 chars + ellipsis
+        for output in (repr(tok), str(tok), str(tok.model_dump()), tok.model_dump_json()):
+            assert "eyJ" not in output
+            assert "Bearer" in output
+        assert tok.access_token == "eyJhbGciOiSECRET_BEARER_DO_NOT_LEAK"

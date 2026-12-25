@@ -11,18 +11,21 @@ from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 
 import httpx
-from pydantic import AwareDatetime, BaseModel, ConfigDict
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from smobilpay.config import SmobilpayConfig
 from smobilpay.exceptions import SmobilpayAuthError
 
 
 class OAuth2Token(BaseModel):
-    """Cached OAuth2 access token. Immutable value object."""
+    """Cached OAuth2 access token. Immutable value object.
 
-    model_config = ConfigDict(frozen=True)
+    `access_token` is left out of `repr()`, `str()`, and `model_dump()`.
+    """
 
-    access_token: str
+    model_config = ConfigDict(frozen=True, hide_input_in_errors=True)
+
+    access_token: str = Field(repr=False, exclude=True)
     token_type: str
     expires_at: AwareDatetime
 
@@ -33,13 +36,6 @@ class OAuth2Token(BaseModel):
         effectively narrows the validity window — callers should supply >= 0.
         """
         return (self.expires_at - now).total_seconds() <= skew_seconds
-
-    def __repr__(self) -> str:
-        masked = self.access_token[:8] + "..." if len(self.access_token) > 8 else "***"
-        return (
-            f"OAuth2Token(access_token={masked!r}, "
-            f"token_type={self.token_type!r}, expires_at={self.expires_at!r})"
-        )
 
 
 def _utc_now() -> datetime:

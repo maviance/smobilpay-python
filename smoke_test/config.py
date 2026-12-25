@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class _Block(BaseModel):
-    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+    model_config = ConfigDict(extra="ignore", populate_by_name=True, hide_input_in_errors=True)
 
 
 class CashoutCfg(_Block):
@@ -72,11 +72,11 @@ class ValidateCfg(_Block):
 
 
 class SmokeTestConfig(BaseModel):
-    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+    model_config = ConfigDict(extra="ignore", populate_by_name=True, hide_input_in_errors=True)
 
     base_url: str = Field(alias="baseUrl")
     public_key: str = Field(alias="publicKey")
-    secret_key: str = Field(alias="secretKey")
+    secret_key: str = Field(alias="secretKey", repr=False, exclude=True)
     api_version: str = Field(default="3.0.0", alias="apiVersion")
 
     cashout: CashoutCfg | None = None
