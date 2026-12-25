@@ -126,8 +126,6 @@ class SmokeRunner:
         first = client.tokens.access_token()
         forced = client.tokens.refresh()
         client.verify.ping()
-        self._detail(f"first  bearer prefix: {first[:12]}...")
-        self._detail(f"forced bearer prefix: {forced[:12]}...")
         self._detail(f"identical: {first == forced}")
 
     def _account(self, client: SmobilpayClient) -> None:
@@ -274,7 +272,7 @@ class SmokeRunner:
                 f"request:  serviceNumber={c.service_number}"
                 f" merchant={c.merchant} serviceId={c.service_id}"
             )
-            self._detail(f"response: {label} (HTTP 200 = valid, 404 = invalid)")
+            self._detail(f"response: {label}")
         except SmobilpayApiError as exc:
             if exc.error is not None and exc.error.resp_code == 40408:
                 self._skip(
