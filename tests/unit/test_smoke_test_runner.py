@@ -41,6 +41,21 @@ def test_token_refresh_prints_no_part_of_the_bearer(load_fixture, capsys):
 
 
 @pytest.mark.unit
+def test_voucher_pin_is_never_printed(load_fixture, capsys):
+    row = load_fixture("payment_status")
+    rows = [{**row, "pin": "4711-0815"}, {**row, "pin": None}]
+    with respx.mock(base_url="https://api.example.invalid") as mock:
+        mock.post("/oauth/token").mock(return_value=_ok_token())
+        mock.get("/v2/historystd").mock(return_value=httpx.Response(200, json=rows))
+        assert _run("history") == 0
+    out = capsys.readouterr().out
+    assert "4711" not in out
+    pins = [line.split("=")[1] for line in out.splitlines() if line.strip().startswith("pin ")]
+    assert pins == [" REDACTED", " empty"]
+    assert "'PTN-0001'" in out
+
+
+@pytest.mark.unit
 def test_validate_not_enabled_for_partner_is_skipped(capsys):
     with respx.mock(base_url="https://api.example.invalid") as mock:
         mock.post("/oauth/token").mock(return_value=_ok_token())

@@ -408,13 +408,15 @@ class SmokeRunner:
         """Print every field of a pydantic model under `label:` using wire-name keys.
 
         Lets the reader visually confirm that every documented response field
-        was both *presented* by the server and *parsed* by the client.
+        was both *presented* by the server and *parsed* by the client. A voucher
+        PIN can be redeemed like cash, so only its presence is printed.
         """
         data = model.model_dump(by_alias=True)
         cls._detail(f"{label}:")
         width = max((len(k) for k in data), default=0)
         for name, value in data.items():
-            cls._detail(f"  {name.ljust(width)} = {value!r}")
+            shown = ("REDACTED" if value else "empty") if name == "pin" else repr(value)
+            cls._detail(f"  {name.ljust(width)} = {shown}")
 
     @classmethod
     def _dump_models(
