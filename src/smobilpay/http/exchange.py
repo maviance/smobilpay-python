@@ -30,10 +30,20 @@ def send(
     httpx restarts its timeouts for every phase and every read, so a slow server can
     exceed them many times over. The exchange therefore runs on a worker thread: the
     caller leaves at the deadline, and the worker closes the response at the next chunk.
+    A request that is not on the wire by then is never sent.
     """
     deadline = time.monotonic() + timeout
     expired = f"no complete response within {timeout:g} seconds"
     done: Future[httpx.Response] = Future()
+
+    def stop_when_late(event: str, _info: dict[str, Any]) -> None:
+        # httpcore calls this at every step. The caller may already have looked for this
+        # payment and be paying again, so a slow connect must not lead to a late request.
+        if (
+            event.endswith((".send_request_headers.started", ".send_request_body.started"))
+            and time.monotonic() >= deadline
+        ):
+            raise httpx.TimeoutException(expired)
 
     def exchange() -> None:
         try:
@@ -46,6 +56,7 @@ def send(
                 headers=headers,
                 timeout=timeout,
                 follow_redirects=False,
+                extensions={"trace": stop_when_late},
             ) as resp:
                 for chunk in resp.iter_bytes():
                     if time.monotonic() > deadline:
