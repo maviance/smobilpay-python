@@ -29,12 +29,18 @@ Conditionally required (per the originating `Service` definition):
 
 Optional:
 
-- `trid` — your own external transaction reference. The API does **not**
-  enforce uniqueness; you do.
+- `trid`: your own external transaction reference. The API does **not**
+  enforce uniqueness; you do. Always pass one and store it before sending:
+  it is the only way to find the payment when the response is lost.
 - `tag` — free-form, max 50 chars, echoed in `PaymentStatus`.
 - `callback_url`, `cdata` — webhook URL / extended payload.
 
 **Status semantics**: when `x-api-version: 3.0.0` is set (the library
 default), a server-side `SUCCESS` is rewritten to `PENDING`. Use
 `client.verify.verify_transaction(ptn)` or your registered callback to
-observe the final status.
+observe the final status. [verify.md](verify.md) lists the statuses that are not final.
+
+**Unknown outcome**: after a lost response, a timeout, a 408, or a 5xx the
+payment may have been executed. Look it up with
+`client.verify.verify_transaction(trid=...)` before paying again. Any other
+4xx is a definite rejection.

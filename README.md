@@ -72,14 +72,51 @@ with SmobilpayClient(config) as client:
     bills = client.initiate.bills(
         merchant="ENEO", service_id=10039, service_number="203157530"
     )
+    if not bills:
+        raise SystemExit("this customer has no open bill")
     quote = client.initiate.quote(
         QuoteRequest(amount=500, pay_item_id=bills[0].pay_item_id)
     )
     print("quoteId:", quote.quote_id)
-
-    # client.confirm.collect(...) actually moves money. Wire it up only
-    # after end-to-end review with your Maviance integration manager.
 ```
+
+The base URL must use `https`. Plain `http` is accepted only for
+`localhost`, `127.0.0.1`, and `::1`. `request_timeout_seconds` (default 30)
+limits each HTTP exchange as a whole, including the response body.
+
+### Collecting a payment
+
+`client.confirm.collect(...)` actually moves money. Wire it up only after
+end-to-end review with your Maviance integration manager. Inside the same
+`with` block, using the quote from above:
+
+```python
+import uuid
+
+from smobilpay.models import CollectionRequest
+
+trid = str(uuid.uuid4())  # unique per payment
+store_trid(trid)  # your own code: save it before sending the request
+
+payment = client.confirm.collect(
+    CollectionRequest(
+        quote_id=quote.quote_id,
+        customer_phonenumber="237699999999",
+        customer_emailaddress="customer@example.com",
+        service_number="203157530",
+        trid=trid,
+    )
+)
+print(payment.ptn, payment.status.value)
+```
+
+If the response is lost, the request times out, or the API answers with 408
+or 5xx, the payment may still have been executed: look it up with
+`client.verify.verify_transaction(trid=trid)` instead of paying again.
+
+`PENDING`, `DEBITED`, `INPROCESS`, `UNDERINVESTIGATION`, and `UNKNOWN` are
+not final: keep polling `verify_transaction`. `UNKNOWN` stands for a status
+this version of the library does not know.
 
 ## Authentication
 
@@ -92,8 +129,14 @@ The client handles token issuance for you:
   to `/oauth/token` and caches the returned bearer.
 - Subsequent requests reuse the cached bearer until it is within
   `token_refresh_skew_seconds` of expiry (default 30s).
-- A 401 from `/v2/*` invalidates the cache and retries the request once
-  with a freshly minted bearer.
+- A 401 from `/v2/*` invalidates the rejected bearer and retries the request
+  once with a new one. A second 401 raises `SmobilpayApiError`.
+- Threads that need a token at the same time share one `/oauth/token`
+  request and its outcome.
+
+The secret key and the bearer are left out of `str()`, `repr()`, and
+`model_dump()` of the config and the token. Reading the attributes
+`config.secret_key` and `token.access_token` works as usual.
 
 The OAuth manager is exposed for diagnostics:
 
@@ -107,11 +150,11 @@ client.tokens.cached_token    # diagnostic view (OAuth2Token | None)
 
 | Attribute | Operations | Spec tag |
 | --- | --- | --- |
-| `client.verify` | `ping()`, `account()`, `history_by_date_range(from, to)`, `history_by_ptn(ptn)`, `history_by_trid(trid)`, `verify_transaction(ptn)` | Verify |
-| `client.masterdata` | `merchants()`, `services()`, `products(service_id=None)`, `vouchers(id)`, `topups(id)`, `cashins(id)`, `cashouts(id)` | Masterdata |
-| `client.account_validation` | `verify_service_number(merchant, id, number)`, `validate_account(destination, id)` | Account Validation |
-| `client.initiate` | `bills(merchant, id, number)`, `subscriptions(merchant, id, service_number=, customer_number=)`, `quote(QuoteRequest)` | Initiate |
-| `client.confirm` | `collect(CollectionRequest)` | Confirm |
+| `client.verify` | `ping()`, `account()`, `history_by_date_range(date_from, date_to)`, `history_by_ptn(ptn)`, `history_by_trid(trid)`, `verify_transaction(ptn=None, trid=None)` | Verify |
+| `client.masterdata` | `merchants()`, `services()`, `products(service_id=None)`, `vouchers(service_id)`, `topups(service_id)`, `cashins(service_id)`, `cashouts(service_id)` | Masterdata |
+| `client.account_validation` | `verify_service_number(merchant, service_id, service_number)`, `validate_account(destination, service_id)` | Account Validation |
+| `client.initiate` | `bills(merchant, service_id, service_number)`, `subscriptions(merchant, service_id, service_number=None, customer_number=None)`, `quote(request)` | Initiate |
+| `client.confirm` | `collect(request)` | Confirm |
 
 Detailed per-operation docs live in [docs/api/](docs/api/) and cross-reference
 the OpenAPI
@@ -120,10 +163,12 @@ the OpenAPI
 
 Three exception classes, all subclasses of `SmobilpayError`:
 
-- `SmobilpayAuthError(http_status, oauth_error, message)` — `/oauth/token`
-  failures and unrecoverable bearer rejections.
-- `SmobilpayApiError(http_status, error, body)` — non-auth 4xx/5xx from
-  `/v2/*`. `error` is the parsed `{respCode, devMsg, usrMsg, link}`
+- `SmobilpayAuthError(http_status, oauth_error, message)`: `/oauth/token`
+  failures.
+- `SmobilpayApiError(http_status, error, body)`: every non-2xx answer
+  from `/v2/*`, including a second 401 and redirects, which are never
+  followed. For `collect`, the message of a 408 or 5xx says that the payment
+  may have been executed. `error` is the parsed `{respCode, devMsg, usrMsg, link}`
   envelope when the server returned one; `None` when the body was not a
   recognised envelope.
 - `SmobilpayError` — everything unexpected (network, JSON parse, schema

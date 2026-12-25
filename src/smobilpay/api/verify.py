@@ -39,7 +39,7 @@ class VerifyApi:
     def verify_transaction(
         self, ptn: str | None = None, trid: str | None = None
     ) -> list[PaymentStatus]:
-        """Current status by `ptn` or by your own `trid`; empty when nothing matches."""
+        """Current status by `ptn` or by your own `trid`; at least one is required."""
         if not ptn and not trid:
             raise ValueError("verify_transaction() requires either ptn or trid")
         return as_list(

@@ -9,7 +9,7 @@
 | `history_by_date_range(date_from, date_to)` | `payment-history` | GET | `/v2/historystd?timestamp_from=&timestamp_to=` |
 | `history_by_ptn(ptn)` | `payment-history` | GET | `/v2/historystd?ptn=` |
 | `history_by_trid(trid)` | `payment-history` | GET | `/v2/historystd?trid=` |
-| `verify_transaction(ptn)` | `verify-transaction` | GET | `/v2/verifytx?ptn=` |
+| `verify_transaction(ptn=None, trid=None)` | `verify-transaction` | GET | `/v2/verifytx[?ptn=][&trid=]` |
 
 ## `ping() -> Ping`
 
@@ -33,6 +33,19 @@ strings for `timestamp_from`/`timestamp_to` (e.g. `2026-05-20T00:00:00Z`),
 not bare dates. The method accepts any string and forwards it verbatim — the
 caller is responsible for the format.
 
-## `verify_transaction(ptn) -> PaymentStatus`
+## `verify_transaction(ptn=None, trid=None) -> list[PaymentStatus]`
 
-Look up the live status of a previously issued collection by `ptn`.
+Look up the live status of a previously issued collection by `ptn` or by your
+own `trid`. At least one is required, otherwise the method raises
+`ValueError`.
+
+## `PaymentStatus`
+
+`status` is one of `SUCCESS`, `ERRORED`, `REVERSED`, `ERROREDREFUNDED`,
+`PENDING`, `DEBITED`, `INPROCESS`, `UNDERINVESTIGATION`, or `UNKNOWN`. The
+last five are not final: keep polling `verify_transaction`. `UNKNOWN` stands
+for any status this version of the library does not know.
+
+`trid` is `None` for payments made without one. `error_code` is an `int`, or a
+`str` when the provider's code is not numeric. `commission` (`earnings`,
+`currency`) is set only when the feature is enabled for the service.

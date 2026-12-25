@@ -9,8 +9,10 @@
 
 ## `verify_service_number(...) -> bool`
 
-True when the merchant accepts the service number; False on HTTP 404.
-Any other 4xx/5xx propagates as `SmobilpayApiError`.
+Returns the boolean from the response body: True when the merchant accepts
+the service number, False when not. HTTP 404 also returns False. Any other
+4xx/5xx propagates as `SmobilpayApiError`, and a body that is not a boolean
+raises `SmobilpayError`.
 
 **Common error code**: `respCode 40408` when the service does not support
 pre-payment verification — the smoke test treats this as SKIP.
