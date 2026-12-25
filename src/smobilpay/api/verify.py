@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from smobilpay.exceptions import SmobilpayError
-from smobilpay.http.transport import HttpTransport
+from smobilpay.http.transport import HttpTransport, as_list
 from smobilpay.models import Account, PaymentStatus, Ping
 
 
@@ -36,17 +36,22 @@ class VerifyApi:
     def history_by_trid(self, trid: str) -> list[PaymentStatus]:
         return self._fetch_history({"trid": trid})
 
-    def verify_transaction(self, ptn: str) -> PaymentStatus:
-        result = self._t.request(
-            "GET", "/v2/verifytx", query={"ptn": ptn}, response_model=PaymentStatus
-        )
-        if not isinstance(result, PaymentStatus):
-            raise SmobilpayError(
-                f"GET /v2/verifytx returned unexpected type: {type(result).__name__}"
+    def verify_transaction(
+        self, ptn: str | None = None, trid: str | None = None
+    ) -> list[PaymentStatus]:
+        """Current status by `ptn` or by your own `trid`; empty when nothing matches."""
+        if not ptn and not trid:
+            raise ValueError("verify_transaction() requires either ptn or trid")
+        return as_list(
+            self._t.request(
+                "GET",
+                "/v2/verifytx",
+                query={"ptn": ptn, "trid": trid},
+                response_model=PaymentStatus,
             )
-        return result
+        )
 
     def _fetch_history(self, query: dict[str, str]) -> list[PaymentStatus]:
-        result = self._t.request("GET", "/v2/historystd", query=query, response_model=PaymentStatus)
-        # HttpTransport returns list[T] when the body is a JSON array.
-        return result if isinstance(result, list) else []
+        return as_list(
+            self._t.request("GET", "/v2/historystd", query=query, response_model=PaymentStatus)
+        )

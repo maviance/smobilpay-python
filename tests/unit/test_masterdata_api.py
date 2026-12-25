@@ -9,6 +9,7 @@ import respx
 from smobilpay.api.masterdata import MasterdataApi
 from smobilpay.auth.oauth2 import OAuth2TokenManager
 from smobilpay.config import SmobilpayConfig
+from smobilpay.exceptions import SmobilpayError
 from smobilpay.http.transport import HttpTransport
 from smobilpay.models import (
     Cashin,
@@ -86,6 +87,16 @@ class TestPerTypeProductLists:
             assert len(rows) == 1
             assert isinstance(rows[0], cls)
             assert route.calls.last.request.url.params["serviceid"] == "20053"
+
+    @pytest.mark.parametrize("method", ["products", "vouchers", "topups", "cashins", "cashouts"])
+    def test_single_object_raises(self, api, load_fixture, method):
+        with respx.mock(base_url="https://api.example.invalid") as mock:
+            mock.post("/oauth/token").mock(return_value=_ok_token())
+            mock.get(path__startswith="/v2/").mock(
+                return_value=httpx.Response(200, json=load_fixture("cashout_response"))
+            )
+            with pytest.raises(SmobilpayError):
+                getattr(api, method)(20053)
 
     def test_products_serviceid_optional(self, api, load_fixture):
         with respx.mock(base_url="https://api.example.invalid") as mock:

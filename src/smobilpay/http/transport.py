@@ -26,6 +26,13 @@ from smobilpay.models.common import ApiError
 T = TypeVar("T", bound=BaseModel)
 
 
+def as_list(result: T | list[T] | None) -> list[T]:
+    """Narrow the result of a list endpoint; anything but a JSON array is an error."""
+    if not isinstance(result, list):
+        raise SmobilpayError(f"expected a JSON array, got {type(result).__name__}")
+    return result
+
+
 class HttpTransport:
     """Wraps a single `httpx.Client` and an `OAuth2TokenManager`."""
 

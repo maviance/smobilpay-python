@@ -9,6 +9,7 @@ import respx
 from smobilpay.api.verify import VerifyApi
 from smobilpay.auth.oauth2 import OAuth2TokenManager
 from smobilpay.config import SmobilpayConfig
+from smobilpay.exceptions import SmobilpayError
 from smobilpay.http.transport import HttpTransport
 from smobilpay.models import PaymentStatus, PaymentStatusType, Ping
 
@@ -90,13 +91,39 @@ class TestHistory:
 
 
 @pytest.mark.unit
+class TestNonListResponse:
+    @pytest.mark.parametrize("method", ["history_by_ptn", "history_by_trid", "verify_transaction"])
+    def test_single_object_raises(self, api, load_fixture, method):
+        with respx.mock(base_url="https://api.example.invalid", assert_all_called=False) as mock:
+            mock.post("/oauth/token").mock(return_value=_ok_token())
+            response = httpx.Response(200, json=load_fixture("payment_status"))
+            mock.get("/v2/historystd").mock(return_value=response)
+            mock.get("/v2/verifytx").mock(return_value=response)
+            with pytest.raises(SmobilpayError):
+                getattr(api, method)("X-1")
+
+
+@pytest.mark.unit
 class TestVerifyTransaction:
     def test_calls_get_v2_verifytx_with_ptn(self, api, load_fixture):
         with respx.mock(base_url="https://api.example.invalid") as mock:
             mock.post("/oauth/token").mock(return_value=_ok_token())
             route = mock.get("/v2/verifytx").mock(
-                return_value=httpx.Response(200, json=load_fixture("payment_status"))
+                return_value=httpx.Response(200, json=[load_fixture("payment_status")])
             )
-            status = api.verify_transaction("PTN-0001")
-            assert isinstance(status, PaymentStatus)
-            assert route.calls.last.request.url.params["ptn"] == "PTN-0001"
+            rows = api.verify_transaction("PTN-0001")
+            assert len(rows) == 1
+            assert isinstance(rows[0], PaymentStatus)
+            assert dict(route.calls.last.request.url.params) == {"ptn": "PTN-0001"}
+
+    def test_calls_get_v2_verifytx_with_trid(self, api):
+        with respx.mock(base_url="https://api.example.invalid") as mock:
+            mock.post("/oauth/token").mock(return_value=_ok_token())
+            route = mock.get("/v2/verifytx").mock(return_value=httpx.Response(200, json=[]))
+            assert api.verify_transaction(trid="client-tx-1") == []
+            assert dict(route.calls.last.request.url.params) == {"trid": "client-tx-1"}
+
+    @pytest.mark.parametrize("kwargs", [{}, {"ptn": ""}, {"ptn": None, "trid": ""}])
+    def test_at_least_one_identifier_required(self, api, kwargs):
+        with pytest.raises(ValueError):
+            api.verify_transaction(**kwargs)

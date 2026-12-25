@@ -2,19 +2,9 @@
 
 from __future__ import annotations
 
-from typing import TypeVar
-
-from pydantic import BaseModel
-
 from smobilpay.exceptions import SmobilpayError
-from smobilpay.http.transport import HttpTransport
+from smobilpay.http.transport import HttpTransport, as_list
 from smobilpay.models import Bill, QuoteRequest, QuoteResponse, Subscription
-
-_M = TypeVar("_M", bound=BaseModel)
-
-
-def _as_list(result: _M | list[_M] | None) -> list[_M]:
-    return result if isinstance(result, list) else []
 
 
 class InitiateApi:
@@ -24,7 +14,7 @@ class InitiateApi:
         self._t = transport
 
     def bills(self, merchant: str, service_id: int, service_number: str) -> list[Bill]:
-        return _as_list(
+        return as_list(
             self._t.request(
                 "GET",
                 "/v2/bill",
@@ -46,7 +36,7 @@ class InitiateApi:
     ) -> list[Subscription]:
         if service_number is None and customer_number is None:
             raise ValueError("subscriptions() requires either service_number or customer_number")
-        return _as_list(
+        return as_list(
             self._t.request(
                 "GET",
                 "/v2/subscription",
