@@ -5,7 +5,7 @@ import respx
 from smobilpay.api.confirm import ConfirmApi
 from smobilpay.auth.oauth2 import OAuth2TokenManager
 from smobilpay.config import SmobilpayConfig
-from smobilpay.exceptions import SmobilpayApiError, SmobilpayError
+from smobilpay.exceptions import SmobilpayApiError, SmobilpayAuthError, SmobilpayError
 from smobilpay.http.transport import HttpTransport
 from smobilpay.models import CollectionRequest, CollectionResponse, PaymentStatusType
 
@@ -82,14 +82,47 @@ class TestCollect:
             with pytest.raises(SmobilpayError) as exc:
                 api.collect(REQUEST)
             assert "4711" not in str(exc.value)
+            assert HINT in str(exc.value)
 
     @pytest.mark.parametrize("body", [b"", b"null", b"[]", b"{}"])
     def test_empty_response_raises(self, api, body):
         with respx.mock(base_url="https://api.example.invalid") as mock:
             mock.post("/oauth/token").mock(return_value=_ok_token())
             mock.post("/v2/collectstd").mock(return_value=httpx.Response(200, content=body))
-            with pytest.raises(SmobilpayError):
+            with pytest.raises(SmobilpayError) as exc:
                 api.collect(REQUEST)
+            assert HINT in str(exc.value)
+
+    @pytest.mark.parametrize(
+        "failure",
+        [
+            httpx.ReadTimeout("timed out"),
+            httpx.ReadError("connection reset"),
+            httpx.RemoteProtocolError("peer closed connection without sending complete body"),
+            httpx.ConnectError("connection refused"),
+        ],
+    )
+    def test_lost_answer_says_the_payment_may_have_been_executed(self, api, failure):
+        with respx.mock(base_url="https://api.example.invalid") as mock:
+            mock.post("/oauth/token").mock(return_value=_ok_token())
+            mock.post("/v2/collectstd").mock(side_effect=failure)
+            with pytest.raises(SmobilpayError) as exc:
+                api.collect(REQUEST)
+        assert type(exc.value) is SmobilpayError
+        assert exc.value.__cause__ is failure
+        assert str(failure) in str(exc.value)
+        assert HINT in str(exc.value)
+
+    @pytest.mark.parametrize("collect_was_rejected", [False, True])
+    def test_failed_token_call_has_no_hint(self, api, collect_was_rejected):
+        first = [_ok_token()] if collect_was_rejected else []
+        with respx.mock(base_url="https://api.example.invalid") as mock:
+            mock.post("/oauth/token").mock(side_effect=[*first, httpx.ReadTimeout("timed out")])
+            if collect_was_rejected:
+                mock.post("/v2/collectstd").mock(return_value=httpx.Response(401))
+            with pytest.raises(SmobilpayAuthError) as exc:
+                api.collect(REQUEST)
+        assert HINT not in str(exc.value)
 
 
 @pytest.mark.unit

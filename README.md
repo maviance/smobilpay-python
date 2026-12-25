@@ -172,7 +172,8 @@ Three exception classes, all subclasses of `SmobilpayError`:
   envelope when the server returned one; `None` when the body was not a
   recognised envelope.
 - `SmobilpayError` — everything unexpected (network, JSON parse, schema
-  validation, transport bug).
+  validation, transport bug). For `collect`, the message says that the payment
+  may have been executed.
 
 Catch the specific class you care about and let the rest propagate:
 
