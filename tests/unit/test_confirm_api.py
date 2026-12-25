@@ -163,3 +163,14 @@ class TestCollectApiErrors:
         err = self._error(api, httpx.Response(status, json=load_fixture("api_error")))
         assert err.http_status == status
         assert HINT not in str(err)
+
+    @pytest.mark.parametrize("status,hint", [(400, False), (504, True)])
+    def test_status_decides_when_the_body_is_cut_off(self, api, status, hint):
+        class CutOffBody(httpx.SyncByteStream):
+            def __iter__(self):
+                yield b'{"respCode": 40'
+                raise httpx.RemoteProtocolError("peer closed connection")
+
+        err = self._error(api, httpx.Response(status, stream=CutOffBody()))
+        assert err.http_status == status
+        assert (HINT in str(err)) is hint

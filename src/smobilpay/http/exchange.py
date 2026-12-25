@@ -58,10 +58,15 @@ def send(
                 follow_redirects=False,
                 extensions={"trace": stop_when_late},
             ) as resp:
-                for chunk in resp.iter_bytes():
-                    if time.monotonic() > deadline:
-                        raise httpx.TimeoutException(expired)
-                    body += chunk
+                try:
+                    for chunk in resp.iter_bytes():
+                        if time.monotonic() > deadline:
+                            raise httpx.TimeoutException(expired)
+                        body += chunk
+                except httpx.HTTPError:
+                    # For a failed call the status alone decides, a cut-off body does not.
+                    if resp.is_success:
+                        raise
             # Only the content type is kept: the body is already decompressed.
             content_type = {"Content-Type": resp.headers.get("Content-Type", "")}
             done.set_result(

@@ -123,8 +123,29 @@ class TestQueryParams:
             assert params["customerNumber"] == "C"
 
 
+class CutOffBody(httpx.SyncByteStream):
+    """A response body whose connection breaks half way."""
+
+    def __iter__(self):
+        yield b'{"respCode": 40'
+        raise httpx.RemoteProtocolError("peer closed connection")
+
+
 @pytest.mark.unit
 class TestRetryOn401:
+    def test_401_with_a_cut_off_body_still_retries(self, transport, load_fixture):
+        with respx.mock(base_url="https://api.example.invalid") as mock:
+            token = mock.post("/oauth/token").mock(return_value=_ok_token())
+            mock.get("/v2/ping").mock(
+                side_effect=[
+                    httpx.Response(401, stream=CutOffBody()),
+                    httpx.Response(200, json=load_fixture("ping_response")),
+                ]
+            )
+            pong = transport.request("GET", "/v2/ping", response_model=_Ping)
+            assert pong is not None
+            assert token.call_count == 2
+
     def test_401_invalidates_token_and_retries_once(self, transport, load_fixture):
         with respx.mock(base_url="https://api.example.invalid") as mock:
             mock.post("/oauth/token").mock(
