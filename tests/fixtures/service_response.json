@@ -1,0 +1,21 @@
+{
+  "serviceid": 10039,
+  "merchant": "ENEO",
+  "title": "ENEO Postpaid Bill",
+  "description": "Pay your postpaid electricity bill",
+  "category": "ELECTRICITY",
+  "country": "CMR",
+  "localCur": "XAF",
+  "type": "SEARCHABLE_BILL",
+  "status": "Active",
+  "isReqCustomerName": false,
+  "isReqCustomerAddress": false,
+  "isReqCustomerNumber": false,
+  "isReqServiceNumber": true,
+  "isVerifiable": true,
+  "labelServiceNumber": [
+    {"language": "en", "localText": "Contract number"},
+    {"language": "fr", "localText": "Numéro de contrat"}
+  ],
+  "denomination": 50
+}

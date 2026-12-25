@@ -1,0 +1,18 @@
+{
+  "serviceid": 10039,
+  "merchant": "ENEO",
+  "payItemId": "PI-BILL-001",
+  "amountType": "FIXED",
+  "localCur": "XAF",
+  "name": "ENEO postpaid bill",
+  "amountLocalCur": 18500.0,
+  "billType": "REGULAR",
+  "penaltyAmount": 0.0,
+  "payOrder": 1,
+  "serviceNumber": "203157530",
+  "billNumber": "B-202604-0001",
+  "billMonth": "04",
+  "billYear": "2026",
+  "billDate": "2026-04-01",
+  "billDueDate": "2026-04-15"
+}

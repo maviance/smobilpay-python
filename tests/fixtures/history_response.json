@@ -1,0 +1,18 @@
+[
+  {
+    "ptn": "PTN-0001",
+    "serviceid": "20053",
+    "merchant": "CMMTNMOMO",
+    "timestamp": "2026-05-27T12:11:00Z",
+    "receiptNumber": "RN-1234",
+    "veriCode": "V-001",
+    "clearingDate": "2026-05-28",
+    "trid": "client-tx-1",
+    "priceLocalCur": 510.0,
+    "priceSystemCur": 0.83,
+    "localCur": "XAF",
+    "systemCur": "EUR",
+    "status": "SUCCESS",
+    "errorCode": 0
+  }
+]

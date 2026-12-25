@@ -1,0 +1,14 @@
+{
+  "serviceid": 5000,
+  "merchant": "CMSABC",
+  "payItemId": "PI-SUB-001",
+  "amountType": "FIXED",
+  "localCur": "XAF",
+  "name": "SABC Subscription",
+  "amountLocalCur": 5000.0,
+  "serviceNumber": "0000000101",
+  "customerName": "Customer One",
+  "startDate": "2026-05-01",
+  "dueDate": "2026-06-01",
+  "endDate": "2026-12-31"
+}
