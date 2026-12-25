@@ -157,7 +157,7 @@ client.tokens.cached_token    # diagnostic view (OAuth2Token | None)
 | `client.confirm` | `collect(request)` | Confirm |
 
 Detailed per-operation docs live in [docs/api/](docs/api/) and cross-reference
-the OpenAPI
+the OpenAPI spec.
 
 ## Error handling
 
