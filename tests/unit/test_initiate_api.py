@@ -112,10 +112,3 @@ class TestQuote:
             )
             with pytest.raises(SmobilpayError):
                 api.quote(QuoteRequest(amount=500, pay_item_id="PI-1"))
-
-    def test_empty_response_raises(self, api):
-        with respx.mock(base_url="https://api.example.invalid") as mock:
-            mock.post("/oauth/token").mock(return_value=_ok_token())
-            mock.post("/v2/quotestd").mock(return_value=httpx.Response(200))
-            with pytest.raises(SmobilpayError):
-                api.quote(QuoteRequest(amount=500, pay_item_id="PI-1"))

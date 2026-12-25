@@ -293,12 +293,13 @@ class TestConcurrentMints:
         assert [type(o) for o in outcomes] == [SmobilpayAuthError] * 4
         assert mints == 1
 
-    def test_interrupted_caller_does_not_fail_the_others(self, cfg):
+    def test_one_caller_takes_over_from_an_interrupted_one(self, cfg):
         def respond(n: int) -> httpx.Response:
             if n == 1:
                 raise KeyboardInterrupt
-            return _mint_response("T2")
+            return httpx.Response(503)
 
-        outcomes, mints = self._run(cfg, respond, *["access_token"] * 3)
-        assert sorted(str(o) for o in outcomes) == ["", "T2", "T2"]
-        assert mints == 2
+        outcomes, mints = self._run(cfg, respond, *["access_token"] * 4)
+        names = sorted(type(o).__name__ for o in outcomes)
+        assert names == ["KeyboardInterrupt", *["SmobilpayAuthError"] * 3]
+        assert mints == 2  # the interrupted request and one that the other three share
