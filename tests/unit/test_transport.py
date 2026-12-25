@@ -1,3 +1,6 @@
+import threading
+import time
+
 import httpx
 import pytest
 import respx
@@ -148,16 +151,120 @@ class TestRetryOn401:
             assert ping.call_count == 2
             assert ping.calls[1].request.headers["Authorization"] == "Bearer BEARER2"
 
-    def test_persistent_401_raises_auth_error(self, transport):
+    def test_second_401_raises_api_error_with_envelope(self, transport):
         with respx.mock(base_url="https://api.example.invalid") as mock:
             mock.post("/oauth/token").mock(return_value=_ok_token())
-            mock.get("/v2/ping").mock(
-                return_value=httpx.Response(401, json={"error": "invalid_token"})
+            ping = mock.get("/v2/ping").mock(
+                return_value=httpx.Response(401, json={"respCode": 40101, "devMsg": "denied"})
+            )
+            with pytest.raises(SmobilpayApiError) as exc:
+                transport.request("GET", "/v2/ping", response_model=_Ping)
+            assert exc.value.http_status == 401
+            assert exc.value.error is not None
+            assert exc.value.error.resp_code == 40101
+            assert ping.call_count == 2
+
+    def test_late_401_keeps_the_token_another_caller_already_minted(self, cfg, load_fixture):
+        minted: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.path == "/oauth/token":
+                minted.append(f"T{len(minted) + 1}")
+                return httpx.Response(200, json={"access_token": minted[-1], "expires_in": 3600})
+            if request.headers["Authorization"] == "Bearer T1":
+                mgr.refresh()  # another caller replaces T1 before this 401 arrives
+                return httpx.Response(401)
+            return httpx.Response(200, json=load_fixture("ping_response"))
+
+        client = httpx.Client(transport=httpx.MockTransport(handler))
+        mgr = OAuth2TokenManager(cfg, client)
+        HttpTransport(cfg, client, mgr).request("GET", "/v2/ping", response_model=_Ping)
+        assert minted == ["T1", "T2"]
+        assert mgr.access_token() == "T2"
+
+
+@pytest.mark.unit
+class TestRedirects:
+    @pytest.fixture
+    def transport(self, cfg):
+        client = httpx.Client(follow_redirects=True)  # an injected client may enable it
+        return HttpTransport(cfg, client, OAuth2TokenManager(cfg, client))
+
+    def test_api_redirect_raises_api_error(self, transport):
+        with respx.mock(base_url="https://api.example.invalid") as mock:
+            mock.post("/oauth/token").mock(return_value=_ok_token())
+            route = mock.post("/v2/collectstd").mock(
+                return_value=httpx.Response(307, headers={"Location": "/v2/collectstd"})
+            )
+            with pytest.raises(SmobilpayApiError) as exc:
+                transport.request("POST", "/v2/collectstd", body={"quoteId": "Q1"})
+            assert exc.value.http_status == 307
+            assert route.call_count == 1
+
+    def test_token_redirect_raises_auth_error(self, transport):
+        with respx.mock(base_url="https://api.example.invalid") as mock:
+            route = mock.post("/oauth/token").mock(
+                return_value=httpx.Response(307, headers={"Location": "/oauth/token"})
             )
             with pytest.raises(SmobilpayAuthError) as exc:
                 transport.request("GET", "/v2/ping", response_model=_Ping)
-            assert exc.value.http_status == 401
-            assert exc.value.oauth_error == "invalid_token"
+            assert exc.value.http_status == 307
+            assert route.call_count == 1
+
+
+@pytest.mark.unit
+class TestTimeout:
+    """The configured timeout is a budget for the whole exchange, not for each read."""
+
+    @staticmethod
+    def _transport(slow_path: str, slow_response) -> HttpTransport:
+        def handler(request: httpx.Request) -> httpx.Response:
+            return slow_response() if request.url.path == slow_path else _ok_token()
+
+        cfg = SmobilpayConfig(
+            base_url="https://api.example.invalid",
+            public_key="pub",
+            secret_key="sec",
+            request_timeout_seconds=0.2,
+        )
+        client = httpx.Client(transport=httpx.MockTransport(handler))
+        return HttpTransport(cfg, client, OAuth2TokenManager(cfg, client))
+
+    @pytest.mark.parametrize(
+        "path,error", [("/v2/ping", SmobilpayError), ("/oauth/token", SmobilpayAuthError)]
+    )
+    def test_slow_body_is_cut_off_and_released(self, path, error):
+        released = threading.Event()
+
+        class SlowBody(httpx.SyncByteStream):
+            def __iter__(self):
+                for _ in range(20):
+                    time.sleep(0.05)
+                    yield b" "
+                yield b"{}"
+
+            def close(self) -> None:
+                released.set()
+
+        transport = self._transport(path, lambda: httpx.Response(200, stream=SlowBody()))
+        started = time.monotonic()
+        with pytest.raises(error, match=r"0\.2 seconds"):
+            transport.request("GET", "/v2/ping")
+        assert time.monotonic() - started < 0.8
+        assert released.wait(0.8)
+
+    @pytest.mark.parametrize(
+        "path,error", [("/v2/ping", SmobilpayError), ("/oauth/token", SmobilpayAuthError)]
+    )
+    def test_slow_headers_are_cut_off(self, path, error):
+        def slow() -> httpx.Response:
+            time.sleep(1.0)
+            return _ok_token()
+
+        started = time.monotonic()
+        with pytest.raises(error, match=r"0\.2 seconds"):
+            self._transport(path, slow).request("GET", "/v2/ping")
+        assert time.monotonic() - started < 0.8
 
 
 @pytest.mark.unit

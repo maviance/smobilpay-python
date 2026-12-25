@@ -17,7 +17,7 @@ class SmobilpayError(Exception):
 
 
 class SmobilpayAuthError(SmobilpayError):
-    """OAuth2 mint failure or unrecoverable bearer rejection.
+    """OAuth2 mint failure on `/oauth/token`.
 
     `http_status` is 0 when the failure was a network/parse error before a
     response could be observed. `oauth_error` is the standard OAuth2 error
@@ -32,7 +32,10 @@ class SmobilpayAuthError(SmobilpayError):
 
 
 class SmobilpayApiError(SmobilpayError):
-    """Non-auth 4xx/5xx from `/v2/*` operations.
+    """Any non-2xx answer from `/v2/*` operations.
+
+    Includes a 401 that persists after one retry with a fresh token, and
+    redirects, which are never followed.
 
     `error` carries the parsed `{respCode, devMsg, usrMsg, link}` envelope
     when the server returned one; `None` when the body was unparseable.

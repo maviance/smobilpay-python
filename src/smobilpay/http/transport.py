@@ -2,7 +2,8 @@
 
 Owns: bearer attach via the OAuth2TokenManager, x-api-version header,
 JSON body serialisation, 2xx -> pydantic response parsing, 401 retry-once,
-and `{respCode,devMsg,usrMsg,link}` error envelope parsing.
+and `{respCode,devMsg,usrMsg,link}` error envelope parsing. Every other
+status, including a second 401 and any redirect, raises SmobilpayApiError.
 
 API methods are one-liners on top of `HttpTransport.request`.
 """
@@ -18,7 +19,8 @@ from pydantic import BaseModel, ValidationError
 
 from smobilpay.auth.oauth2 import OAuth2TokenManager
 from smobilpay.config import SmobilpayConfig
-from smobilpay.exceptions import SmobilpayApiError, SmobilpayAuthError, SmobilpayError
+from smobilpay.exceptions import SmobilpayApiError, SmobilpayError
+from smobilpay.http.exchange import send
 from smobilpay.models.common import ApiError
 
 T = TypeVar("T", bound=BaseModel)
@@ -58,19 +60,12 @@ class HttpTransport:
         )
         raw_body, content_type = self._serialize_body(body)
 
-        resp = self._send(method, url, clean_query, raw_body, content_type)
+        token = self._tokens.access_token()
+        resp = self._send(method, url, clean_query, raw_body, content_type, token)
         if resp.status_code == 401:
-            self._tokens.invalidate()
-            resp = self._send(method, url, clean_query, raw_body, content_type)
-            if resp.status_code == 401:
-                err_body = resp.text
-                if err_body and len(err_body) > 200:
-                    err_body = err_body[:200] + "..."
-                raise SmobilpayAuthError(
-                    401,
-                    self._try_read_oauth_error(resp),
-                    f"Authentication rejected after token refresh: {err_body}",
-                )
+            self._tokens.invalidate(token)
+            token = self._tokens.access_token()
+            resp = self._send(method, url, clean_query, raw_body, content_type, token)
 
         if not 200 <= resp.status_code < 300:
             self._raise_api_error(resp)
@@ -86,9 +81,10 @@ class HttpTransport:
         query: Mapping[str, Any] | None,
         body: bytes | None,
         content_type: str | None,
+        token: str,
     ) -> httpx.Response:
         headers: dict[str, str] = {
-            "Authorization": f"Bearer {self._tokens.access_token()}",
+            "Authorization": f"Bearer {token}",
             "x-api-version": self._config.api_version,
             "Accept": "application/json",
         }
@@ -96,7 +92,8 @@ class HttpTransport:
             headers["Content-Type"] = content_type
 
         try:
-            return self._client.request(
+            return send(
+                self._client,
                 method,
                 url,
                 params=query,
@@ -143,15 +140,3 @@ class HttpTransport:
             raise SmobilpayError(
                 f"response did not match {response_model.__name__}: {exc}"
             ) from exc
-
-    @staticmethod
-    def _try_read_oauth_error(resp: httpx.Response) -> str | None:
-        try:
-            payload = resp.json()
-        except ValueError:
-            return None
-        if isinstance(payload, dict):
-            err = payload.get("error")
-            if isinstance(err, str):
-                return err
-        return None
