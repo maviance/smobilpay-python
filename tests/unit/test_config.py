@@ -112,7 +112,7 @@ class TestSmobilpayConfigValidation:
             SmobilpayConfig(
                 base_url="https://api.example.invalid",
                 secret_key="SECRET_DO_NOT_LEAK",
-            )  # type: ignore[call-arg]
+            )
         assert "SECRET" not in str(exc.value)
 
 
