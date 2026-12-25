@@ -67,8 +67,9 @@ def send(
                     # For a failed call the status alone decides, a cut-off body does not.
                     if resp.is_success:
                         raise
-            # Only the content type is kept: the body is already decompressed.
-            content_type = {"Content-Type": resp.headers.get("Content-Type", "")}
+            # Only the content type is kept: the body is already decompressed. It is passed on
+            # as raw bytes, because httpx cannot encode a non-ASCII value again.
+            content_type = [h for h in resp.headers.raw if h[0].lower() == b"content-type"]
             done.set_result(
                 httpx.Response(resp.status_code, headers=content_type, content=bytes(body))
             )

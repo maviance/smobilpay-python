@@ -1,3 +1,5 @@
+import json
+
 import httpx
 import pytest
 import respx
@@ -84,6 +86,16 @@ class TestCollect:
             assert "4711" not in str(exc.value)
             assert HINT in str(exc.value)
 
+    def test_non_ascii_content_type_is_accepted(self, api, load_fixture):
+        headers = [(b"Content-Type", b"application/json; x=\xe9")]
+        response = httpx.Response(
+            200, headers=headers, content=json.dumps(load_fixture("collection_response"))
+        )
+        with respx.mock(base_url="https://api.example.invalid") as mock:
+            mock.post("/oauth/token").mock(return_value=_ok_token())
+            mock.post("/v2/collectstd").mock(return_value=response)
+            assert api.collect(REQUEST).ptn == "PTN-0001"
+
     @pytest.mark.parametrize("body", [b"", b"null", b"[]", b"{}"])
     def test_empty_response_raises(self, api, body):
         with respx.mock(base_url="https://api.example.invalid") as mock:
@@ -156,6 +168,13 @@ class TestCollectApiErrors:
         assert err.error is not None
         assert err.error.resp_code == 40408
         assert "respCode=40408" in str(err)
+        assert HINT in str(err)
+
+    def test_non_ascii_content_type_keeps_the_hint(self, api):
+        headers = [(b"Content-Type", b"text/html; x=\xe9")]
+        err = self._error(api, httpx.Response(502, headers=headers, content=b"Bad Gateway"))
+        assert err.http_status == 502
+        assert err.body == "Bad Gateway"
         assert HINT in str(err)
 
     @pytest.mark.parametrize("status", [400, 401, 404, 409, 422, 429])
