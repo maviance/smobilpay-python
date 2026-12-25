@@ -9,7 +9,7 @@ import respx
 from smobilpay.api.account_validation import AccountValidationApi
 from smobilpay.auth.oauth2 import OAuth2TokenManager
 from smobilpay.config import SmobilpayConfig
-from smobilpay.exceptions import SmobilpayApiError
+from smobilpay.exceptions import SmobilpayApiError, SmobilpayError
 from smobilpay.http.transport import HttpTransport
 from smobilpay.models import AccountStatus
 
@@ -33,18 +33,32 @@ def _ok_token() -> httpx.Response:
 
 @pytest.mark.unit
 class TestVerifyServiceNumber:
-    def test_returns_true_on_2xx(self, api):
+    @pytest.mark.parametrize(
+        "body,expected",
+        [(b"true", True), (b"false", False), (b'"true"', True), (b'"false"', False)],
+    )
+    def test_returns_the_boolean_from_the_body(self, api, body, expected):
         with respx.mock(base_url="https://api.example.invalid") as mock:
             mock.post("/oauth/token").mock(return_value=_ok_token())
-            route = mock.get("/v2/verify").mock(return_value=httpx.Response(200))
+            route = mock.get("/v2/verify").mock(return_value=httpx.Response(200, content=body))
             ok = api.verify_service_number(
                 merchant="ENEO", service_id=10039, service_number="203157530"
             )
-            assert ok is True
+            assert ok is expected
             params = route.calls.last.request.url.params
             assert params["merchant"] == "ENEO"
             assert params["serviceid"] == "10039"
             assert params["serviceNumber"] == "203157530"
+
+    @pytest.mark.parametrize(
+        "body", [b"", b"null", b"1", b"0", b'"yes"', b'""', b"[true]", b"[]", b'{"valid": true}']
+    )
+    def test_anything_but_a_boolean_raises(self, api, body):
+        with respx.mock(base_url="https://api.example.invalid") as mock:
+            mock.post("/oauth/token").mock(return_value=_ok_token())
+            mock.get("/v2/verify").mock(return_value=httpx.Response(200, content=body))
+            with pytest.raises(SmobilpayError):
+                api.verify_service_number("ENEO", 10039, "203157530")
 
     def test_returns_false_on_404(self, api):
         with respx.mock(base_url="https://api.example.invalid") as mock:
