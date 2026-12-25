@@ -115,6 +115,36 @@ class TestSmobilpayConfigValidation:
             )
         assert "SECRET" not in str(exc.value)
 
+    @pytest.mark.parametrize(
+        "fields",
+        [
+            {},
+            {"public_key": "pub", "secretKey": "SECRET_DO_NOT_LEAK"},
+            {"public_key": "pub", "base_url": "https://user:SECRET_DO_NOT_LEAK@x.invalid"},
+            {"public_key": "pub", "secret_key": ["SECRET_DO_NOT_LEAK"]},
+        ],
+    )
+    def test_error_details_do_not_contain_the_secret(self, fields):
+        data = {"base_url": "https://x.invalid", "secret_key": "SECRET_DO_NOT_LEAK", **fields}
+        with pytest.raises(ValidationError) as exc:
+            SmobilpayConfig(**data)
+        assert "SECRET" not in str(exc.value.errors())
+        assert "SECRET" not in exc.value.json()
+        assert exc.value.title == "SmobilpayConfig"
+
+    def test_error_details_still_name_the_problem(self):
+        with pytest.raises(ValidationError) as exc:
+            SmobilpayConfig(base_url="http://x.invalid", secret_key="s", request_timeout_seconds=0)
+        errors = {e["loc"]: (e["type"], e["msg"]) for e in exc.value.errors()}
+        assert errors == {
+            ("base_url",): (
+                "value_error",
+                "Value error, must use https (http only for localhost, 127.0.0.1, and ::1)",
+            ),
+            ("public_key",): ("missing", "Field required"),
+            ("request_timeout_seconds",): ("greater_than", "Input should be greater than 0"),
+        }
+
 
 @pytest.mark.unit
 class TestSmobilpayConfigImmutability:

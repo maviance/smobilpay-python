@@ -2,7 +2,19 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, TypeAdapter, field_validator
+from typing import Any
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    HttpUrl,
+    TypeAdapter,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
+from pydantic.functional_validators import ModelWrapValidatorHandler
 
 # Module-level adapter so we validate strict http/https URLs without paying the
 # construction cost on every call.
@@ -38,6 +50,25 @@ class SmobilpayConfig(BaseModel):
     api_version: str = Field(default="3.0.0", min_length=1)
     request_timeout_seconds: float = Field(default=30.0, gt=0.0)
     token_refresh_skew_seconds: float = Field(default=30.0, ge=0.0)
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def _drop_input_from_errors(
+        cls, value: Any, handler: ModelWrapValidatorHandler[SmobilpayConfig]
+    ) -> SmobilpayConfig:
+        # `hide_input_in_errors` covers only str(): errors() and json() still carry the
+        # input, and that contains the secret key.
+        try:
+            return handler(value)
+        except ValidationError as exc:
+            raise ValidationError.from_exception_data(
+                exc.title,
+                [
+                    {"type": e["type"], "loc": e["loc"], "input": None, "ctx": e.get("ctx", {})}
+                    for e in exc.errors()
+                ],
+                hide_input=True,
+            ) from None
 
     @field_validator("base_url", mode="before")
     @classmethod
